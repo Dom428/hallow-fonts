@@ -1,6 +1,9 @@
 # Hallow Fonts roadmap
 
-## 1.0 (this release)
+## 1.1 (this release)
+- A cleaner, calmer look matching Hallow Hub: text tabs, a Collections menu, borderless cards, quiet pills and buttons, a slim status bar.
+
+## 1.0
 - Lists every installed font, system-wide and per user, as families with their styles.
 - A virtualized grid of live previews with your own sample text and a size slider.
 - Search, plus filters for class, variable fonts, per-user or system, and recently installed.

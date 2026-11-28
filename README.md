@@ -2,6 +2,12 @@
 
 A better font manager for Windows 11, and part of the Hallow family. It lists every installed font as families with their styles, in a fast grid of live previews. You can compare fonts, install them just for you with no admin, and clean out duplicates.
 
+## What's new in 1.1
+
+- A cleaner, calmer look matching Hallow Hub: text tabs along the top instead of the sidebar (collections in a Collections menu with
+  New / Rename / Delete, Settings behind the gear), borderless cards, quiet filter pills, ghost buttons with one accent action per
+  page, and a slim status bar. Same features, settings, pipe commands and status.json.
+
 ## Features
 
 - **Every installed font.** System-wide fonts (`C:\Windows\Fonts` and `HKLM\...\Fonts`) and per-user fonts (`%LOCALAPPDATA%\Microsoft\Windows\Fonts` and `HKCU\...\Fonts`). Files in those folders that aren't registered are listed too. Legacy bitmap `.fon` fonts are hidden unless you switch them on in Settings.
@@ -25,7 +31,7 @@ A better font manager for Windows 11, and part of the Hallow family. It lists ev
   - A **system** font is removed only after you click **Remove with admin...**. Hallow Fonts then starts again with Windows' admin prompt (`--admin-helper <plan> <sha256>`). That helper runs only the explicit list it was given and re-checks every step: system scope only, remove steps only, the file must be in `C:\Windows\Fonts`, and it must not be one of Windows' own fonts.
   - **Windows' core fonts are never removed.** This covers Segoe (all), Sitka, Microsoft-named fonts, Arial, Times New Roman, Calibri, Cambria, Consolas, Georgia, Verdana, Tahoma, the CJK and Indic UI fonts, `.fon` and others. The list is in `Catalog.cs`, under `Protected`.
 - **Duplicates.** Finds the same family and style in more than one file and keeps the newest version. When versions are equal, the system copy is kept and the per-user copy is the extra. **Remove older copies** removes your own older copies without admin. Older system copies need the admin step, and Windows' own fonts are always kept.
-- **Favourites and collections.** Star a family, or put it in named collections. Collections can be renamed or deleted from the sidebar's right-click menu. They're saved in `%APPDATA%\HallowFonts\collections.json`.
+- **Favourites and collections.** Star a family, or put it in named collections. Collections are opened, renamed or deleted from the Collections menu in the top bar. They're saved in `%APPDATA%\HallowFonts\collections.json`.
 - **Export a family:** copies its font files to `<folder>\<Family>`.
 
 Fonts are read by Hallow Fonts' own small OpenType reader (`OpenType.cs`, read only). It reads the name, OS/2, head, post, fvar and maxp tables, and `cmap` on demand. Previews and characters are drawn by WPF (DirectWrite underneath) straight from each font **file**. That's why per-user fonts, fonts that aren't installed yet, and every face of a `.ttc` all preview the same way. A variable font that WPF only knows by its named-instance family (for example "Segoe UI Variable Text") is found through `GlyphTypeface`.

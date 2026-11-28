@@ -69,17 +69,16 @@ namespace HallowFonts
             Rebuild();
             if (focus && searchBox != null) { searchBox.Focus(); searchBox.CaretIndex = caret; }
         }
-        double PageWidth { get { var w = ForceWidth ?? (ActualWidth > 0 ? ActualWidth - 16 : Width); return Math.Max(500, w - 212 - 48); } }
+        double PageWidth { get { var w = ForceWidth ?? (ActualWidth > 0 ? ActualWidth - 16 : Width); return Math.Max(500, w - 48); } }   // v1.1: no sidebar any more
 
         public void Rebuild()
         {
             Ui.Prepare(this);
             grid = null; gridCount = null;
-            var root = new Grid();
-            root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(212) });
-            root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            root.Children.Add(Nav());
+            // v1.1: text tabs along the top (collections in their own menu, settings behind the gear), a slim status bar at the bottom
             var right = new DockPanel { LastChildFill = true };
+            var top = Nav(); DockPanel.SetDock(top, Dock.Top); right.Children.Add(top);
+            var bar = StatusBar(); DockPanel.SetDock(bar, Dock.Bottom); right.Children.Add(bar);
             if (!string.IsNullOrEmpty(C.Message)) { var m = MessageBar(C.Message, () => C.Say(null)); DockPanel.SetDock(m, Dock.Top); right.Children.Add(m); }
             UIElement body;
             switch (Page)
@@ -91,8 +90,7 @@ namespace HallowFonts
                 default: body = FontsPage(); break;
             }
             right.Children.Add(body);
-            Grid.SetColumn(right, 1); root.Children.Add(right);
-            Content = root;
+            Content = right;
         }
 
         Border MessageBar(string text, Action close)
@@ -101,61 +99,88 @@ namespace HallowFonts
             var x = Ui.IconBtn("x", "Dismiss", close); DockPanel.SetDock(x, Dock.Right); g.Children.Add(x);
             var ic = Bits.Ic("circle-info", 15, Accent.Brush); ic.Margin = new Thickness(0, 0, 10, 0); DockPanel.SetDock(ic, Dock.Left); g.Children.Add(ic);
             var tb = Bits.Wrap(text, "Text"); tb.VerticalAlignment = VerticalAlignment.Center; g.Children.Add(tb);
-            return new Border { Child = g, Background = Ui.Res("Panel"), BorderBrush = Ui.Res("Line"), BorderThickness = new Thickness(0, 0, 0, 1), Padding = new Thickness(24, 8, 16, 8) };
+            return new Border { Child = g, Background = Ui.Res("Panel"), Padding = new Thickness(24, 8, 16, 8) };
         }
 
         // ================================================================ navigation
+        // v1.1: the top bar - the app's name, text tabs (accent underline on the open page), a Collections menu, the settings gear
         UIElement Nav()
         {
-            var sp = new StackPanel { Margin = new Thickness(12, 16, 12, 12) };
-            var brand = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(8, 0, 0, 18) };
-            brand.Children.Add(new Image { Source = Program.AppIcon(), Width = 26, Height = 26, Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center });
-            var bt = new StackPanel(); bt.Children.Add(Bits.T("Hallow Fonts", 14.5, "Text", FontWeights.SemiBold)); bt.Children.Add(Bits.Muted("A better font manager"));
-            brand.Children.Add(bt); sp.Children.Add(brand);
-            var vis = C.Visible;
-            sp.Children.Add(NavItem("fonts", null, "font", "All fonts", vis.Count.ToString("N0", CultureInfo.InvariantCulture)));
-            sp.Children.Add(NavItem("favourites", null, "star", "Favourites", vis.Count(g => C.Coll.IsFavourite(g.Name)).ToString()));
-            sp.Children.Add(NavItem("recent", null, "clock", "Recently installed", vis.Count(g => Catalog.Recent(g, Fmt.Now)).ToString()));
-            sp.Children.Add(NavItem("duplicates", null, "clone", "Duplicates", C.Dups.Count.ToString()));
-            sp.Children.Add(NavItem("compare", null, "right-left", "Compare", C.Compare.Count + " / 4"));
-            var ch = Ui.Label("COLLECTIONS"); ch.Margin = new Thickness(10, 16, 0, 6); sp.Children.Add(ch);
-            foreach (var col in C.Coll.Collections) sp.Children.Add(NavItem("collection", col.Name, "layer-group", col.Name, col.Families.Count(f => C.Find(f) != null).ToString()));
-            var nb = new Button { Content = "New collection", Style = Ui.St("Flat"), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(4, 2, 0, 0), Padding = new Thickness(10, 6, 10, 6) };
-            nb.Click += (s, e) => NewCollection(null); sp.Children.Add(nb);
-            var dock = new DockPanel();
-            var foot = new StackPanel { Margin = new Thickness(12, 0, 12, 14) };
-            foot.Children.Add(NavItem("settings", null, "gear", "Settings", null));
-            var info = new StackPanel { Margin = new Thickness(8, 8, 0, 0) };
-            if (C.Loading) info.Children.Add(Bits.Muted("Reading fonts..."));
-            else info.Children.Add(Bits.Muted(Fmt.Count(C.Cat.Faces.Count(f => !f.Bitmap), "style") + " in " + Fmt.Count(C.Cat.Files, "file")));
-            info.Children.Add(Bits.Muted("v" + Program.Version + (C.Store.IsFake && !C.SnapMode ? " - test store" : "")));
-            foot.Children.Add(info);
-            DockPanel.SetDock(foot, Dock.Bottom); dock.Children.Add(foot);
-            dock.Children.Add(new ScrollViewer { Content = sp, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false });
-            return new Border { Background = Ui.Res("Panel"), BorderBrush = Ui.Res("Line"), BorderThickness = new Thickness(0, 0, 1, 0), Child = dock };
-        }
-        UIElement NavItem(string page, string collection, string icon, string label, string count)
-        {
-            bool on = Page == page && (page != "collection" || CollectionName == collection) || (Page == "detail" && detailBack == page && page != "collection");
-            var g = new Grid { Height = 36 };
-            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(30) });
+            var g = new Grid { Height = 52 };
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            var ic = Bits.Ic(icon, 14, on ? Accent.Brush : Ui.Res("Muted")); ic.HorizontalAlignment = HorizontalAlignment.Center; g.Children.Add(ic);
-            var t = Bits.T(label, 13, "Text", on ? FontWeights.SemiBold : FontWeights.Normal); Grid.SetColumn(t, 1); g.Children.Add(t);
-            if (count != null) { var n = Bits.Muted(count); n.Margin = new Thickness(6, 0, 10, 0); Grid.SetColumn(n, 2); g.Children.Add(n); }
-            var b = new Border { Child = g, CornerRadius = new CornerRadius(8), Background = on ? Ui.Res("SelBg") : Brushes.Transparent, Cursor = Cursors.Hand, Margin = new Thickness(0, 1, 0, 1) };
-            b.MouseEnter += (s, e) => { if (!on) b.Background = Ui.Res("HoverBg"); };
-            b.MouseLeave += (s, e) => { if (!on) b.Background = Brushes.Transparent; };
-            b.MouseLeftButtonUp += (s, e) => { if (collection != null) GoCollection(collection); else Go(page); };
-            if (collection != null)
-            {
-                var cm = new ContextMenu();
-                var ren = new MenuItem { Header = "Rename..." }; ren.Click += (s, e) => RenameCollection(collection); cm.Items.Add(ren);
-                var del = new MenuItem { Header = "Delete collection" }; del.Click += (s, e) => { C.Coll.Delete(collection); if (Page == "collection" && CollectionName == collection) Page = "fonts"; C.Fire(); Rebuild(); }; cm.Items.Add(del);
-                b.ContextMenu = cm;
-            }
+            var brand = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(20, 0, 14, 0), VerticalAlignment = VerticalAlignment.Center };
+            brand.Children.Add(new Image { Source = Program.AppIcon(), Width = 22, Height = 22, Margin = new Thickness(0, 0, 9, 0), VerticalAlignment = VerticalAlignment.Center });
+            brand.Children.Add(Bits.T("Hallow Fonts", 14, "Text", FontWeights.SemiBold));
+            g.Children.Add(brand);
+            var tabs = new StackPanel { Orientation = Orientation.Horizontal, ClipToBounds = true };
+            var vis = C.Visible;
+            tabs.Children.Add(NavItem("fonts", "All fonts", vis.Count.ToString("N0", CultureInfo.InvariantCulture)));
+            tabs.Children.Add(NavItem("favourites", "Favourites", vis.Count(f => C.Coll.IsFavourite(f.Name)).ToString()));
+            tabs.Children.Add(NavItem("recent", "Recent", vis.Count(f => Catalog.Recent(f, Fmt.Now)).ToString()));
+            tabs.Children.Add(NavItem("duplicates", "Duplicates", C.Dups.Count.ToString()));
+            tabs.Children.Add(NavItem("compare", "Compare", C.Compare.Count + "/4"));
+            tabs.Children.Add(CollectionsTab());
+            Grid.SetColumn(tabs, 1); g.Children.Add(tabs);
+            var gear = new ToggleButton { Content = "Settings", Tag = "icon", Style = Ui.St("Ghost"), Padding = new Thickness(9, 8, 9, 8), ToolTip = "Settings", IsChecked = Page == "settings", Margin = new Thickness(0, 0, 14, 0), VerticalAlignment = VerticalAlignment.Center };
+            gear.Click += (s, e) => Go("settings");
+            System.Windows.Automation.AutomationProperties.SetName(gear, "Settings");
+            Grid.SetColumn(gear, 2); g.Children.Add(gear);
+            return new Border { Background = Ui.Res("Bg"), Child = g };
+        }
+        ToggleButton Tab(string label, string count, bool on)
+        {
+            var tb = new TextBlock(); tb.Inlines.Add(new System.Windows.Documents.Run(label));
+            if (count != null) tb.Inlines.Add(new System.Windows.Documents.Run("  " + count) { FontWeight = FontWeights.Normal, Foreground = Ui.Res("Muted") });
+            var b = new ToggleButton { Content = tb, Style = Ui.St("Tab"), IsChecked = on };
+            System.Windows.Automation.AutomationProperties.SetName(b, label);
             return b;
+        }
+        UIElement NavItem(string page, string label, string count)
+        {
+            bool on = Page == page || (Page == "detail" && detailBack == page);
+            var b = Tab(label, count, on);
+            b.Click += (s, e) => Go(page);
+            return b;
+        }
+        // the collections (was a list in the sidebar): one tab with a menu - open one, new, and rename / delete the open one
+        UIElement CollectionsTab()
+        {
+            bool on = Page == "collection" || (Page == "detail" && detailBack == "collection");
+            var b = Tab(on && CollectionName != null ? CollectionName : "Collections", on && CollectionName != null ? C.Coll.Collections.Where(x => x.Name == CollectionName).Select(x => x.Families.Count(f => C.Find(f) != null).ToString()).FirstOrDefault() : C.Coll.Collections.Count.ToString(), on);
+            ((TextBlock)b.Content).Inlines.Add(new System.Windows.Documents.Run("  ▾") { FontSize = 10, FontWeight = FontWeights.Normal, Foreground = Ui.Res("Muted") });
+            b.ToolTip = "Collections";
+            b.Click += (s, e) =>
+            {
+                b.IsChecked = on;
+                var cm = new ContextMenu { PlacementTarget = b, Placement = PlacementMode.Bottom };
+                foreach (var col in C.Coll.Collections)
+                {
+                    var name = col.Name;
+                    var mi = new MenuItem { Header = name + "  (" + col.Families.Count(f => C.Find(f) != null) + ")", IsCheckable = true, IsChecked = Page == "collection" && CollectionName == name };
+                    mi.Click += (s2, e2) => GoCollection(name); cm.Items.Add(mi);
+                }
+                if (C.Coll.Collections.Count > 0) cm.Items.Add(new Separator());
+                var nb = new MenuItem { Header = "New collection..." }; nb.Click += (s2, e2) => NewCollection(null); cm.Items.Add(nb);
+                if (Page == "collection" && CollectionName != null)
+                {
+                    var cur = CollectionName;
+                    var ren = new MenuItem { Header = "Rename \"" + cur + "\"..." }; ren.Click += (s2, e2) => RenameCollection(cur); cm.Items.Add(ren);
+                    var del = new MenuItem { Header = "Delete \"" + cur + "\"" }; del.Click += (s2, e2) => { C.Coll.Delete(cur); if (Page == "collection" && CollectionName == cur) Page = "fonts"; C.Fire(); Rebuild(); }; cm.Items.Add(del);
+                }
+                cm.IsOpen = true;
+            };
+            return b;
+        }
+        // v1.1: the slim status bar (was the sidebar's foot): how many styles and files, the version
+        UIElement StatusBar()
+        {
+            var dp = new DockPanel { Margin = new Thickness(20, 0, 20, 0) };
+            var v = Bits.Muted("v" + Program.Version + (C.Store.IsFake && !C.SnapMode ? " - test store" : "")); v.FontSize = 11; DockPanel.SetDock(v, Dock.Right); dp.Children.Add(v);
+            var info = Bits.Muted(C.Loading ? "Reading fonts..." : Fmt.Count(C.Cat.Faces.Count(f => !f.Bitmap), "style") + " in " + Fmt.Count(C.Cat.Files, "file"));
+            info.FontSize = 11; dp.Children.Add(info);
+            return new Border { Background = Ui.Res("Panel"), Height = 28, Child = dp };
         }
         public void NewCollection(string addFamily)
         {
@@ -342,7 +367,7 @@ namespace HallowFonts
             var prev = FaceFonts.Preview(main, sample, size, false);
             prev.VerticalAlignment = VerticalAlignment.Center;
             dp.Children.Add(new Border { Child = prev, Height = Math.Ceiling(size * 1.5) + 6, ClipToBounds = true });
-            var card = new Border { Width = w, Background = Ui.Res("Panel"), BorderBrush = C.InCompare(g.Name) ? Ui.Res("SelLine") : Ui.Res("Line"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(12), Padding = new Thickness(14, 8, 10, 10), Child = dp, Cursor = Cursors.Hand, ToolTip = g.Name };
+            var card = new Border { Width = w, Background = Ui.Res("Panel"), BorderBrush = C.InCompare(g.Name) ? Ui.Res("SelLine") : Brushes.Transparent, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10), Padding = new Thickness(14, 8, 10, 10), Child = dp, Cursor = Cursors.Hand, ToolTip = g.Name };
             card.MouseLeftButtonUp += (s, e) =>
             {
                 var src = e.OriginalSource as DependencyObject;
@@ -377,14 +402,14 @@ namespace HallowFonts
             DockPanel.SetDock(back, Dock.Left); head.Children.Add(back);
             var acts = new WrapPanel { Margin = new Thickness(0, 10, 0, 0) };
             var fav = C.Coll.IsFavourite(g.Name);
-            var favB = Ui.Btn("Favourite", fav ? "Remove from favourites" : "Add to favourites", () => { C.Coll.ToggleFavourite(g.Name); C.Fire(); Rebuild(); });
+            var favB = Ui.Ghost("Favourite", fav ? "Remove from favourites" : "Add to favourites", () => { C.Coll.ToggleFavourite(g.Name); C.Fire(); Rebuild(); });
             favB.Content = fav ? "Favourite" : "Favourite"; if (fav) favB.Foreground = Accent.Brush;
-            var colB = Ui.Btn("Add to collection", "Put this family in a collection", null); colB.Click += (s, e) => CollectionMenu(colB, g);
-            var cmpB = Ui.Btn("Compare", C.InCompare(g.Name) ? "In compare - click to take it out" : "Add to compare (up to 4)", () => { var err = C.ToggleCompare(g.Name); if (err != null) C.Say(err); else Rebuild(); });
+            var colB = Ui.Ghost("Add to collection", "Put this family in a collection", null); colB.Click += (s, e) => CollectionMenu(colB, g);
+            var cmpB = Ui.Ghost("Compare", C.InCompare(g.Name) ? "In compare - click to take it out" : "Add to compare (up to 4)", () => { var err = C.ToggleCompare(g.Name); if (err != null) C.Say(err); else Rebuild(); });
             if (C.InCompare(g.Name)) cmpB.Foreground = Accent.Brush;
-            var expB = Ui.Btn("Export family...", "Copy this family's font files to a folder", () => ExportFamily(g));
+            var expB = Ui.Ghost("Export family...", "Copy this family's font files to a folder", () => ExportFamily(g));
             var core = g.Faces.All(Protected.IsCore);
-            var unB = Ui.Btn("Uninstall...", core ? "One of Windows' own fonts - Hallow Fonts never removes it" : g.HasSystem ? "System font: removing it needs the admin step" : "Remove this family (files go to the Recycle Bin)", () => UninstallFamily(g));
+            var unB = Ui.Ghost("Uninstall...", core ? "One of Windows' own fonts - Hallow Fonts never removes it" : g.HasSystem ? "System font: removing it needs the admin step" : "Remove this family (files go to the Recycle Bin)", () => UninstallFamily(g));
             unB.IsEnabled = !core && !g.Bitmap;
             foreach (var b in new[] { favB, colB, cmpB, expB, unB }) { b.Margin = new Thickness(0, 0, 8, 6); acts.Children.Add(b); }
             var titles = new StackPanel();
@@ -454,7 +479,7 @@ namespace HallowFonts
             var path = new TextBox { Text = f.File, IsReadOnly = true, BorderThickness = new Thickness(0), Background = Brushes.Transparent, Foreground = Ui.Res("Text"), FontSize = 12, TextWrapping = TextWrapping.Wrap, Padding = new Thickness(0), CaretBrush = Accent.Brush };
             sp.Children.Add(Bits.Row2("File", path));
             sp.Children.Add(Bits.Row2("Size", Bits.Value(Fmt.Size(f.Size))));
-            var show = Ui.Btn("Show file", "Show the file in File Explorer", () => C.ShowFile(f.File)); show.HorizontalAlignment = HorizontalAlignment.Left; show.Margin = new Thickness(108, 4, 0, 0);
+            var show = Ui.Ghost("Show file", "Show the file in File Explorer", () => C.ShowFile(f.File)); show.HorizontalAlignment = HorizontalAlignment.Left; show.Margin = new Thickness(108, 4, 0, 0);
             sp.Children.Add(show);
             return Bits.Card(sp, new Thickness(16, 12, 16, 14));
         }
@@ -518,7 +543,7 @@ namespace HallowFonts
             var dec = Bits.Muted("Decimal " + cp + (cp < 0x10000 ? "  -  Alt+" + cp : "")); dec.HorizontalAlignment = HorizontalAlignment.Center; dec.Margin = new Thickness(0, 2, 0, 10); sp.Children.Add(dec);
             var copy = Bits.Accent("Copy character", "Copy it to the clipboard", () => { try { Clipboard.SetText(Bits.CharText(cp)); C.Say(Bits.CharName(cp) + " copied."); } catch { } });
             copy.HorizontalAlignment = HorizontalAlignment.Stretch; sp.Children.Add(copy);
-            var copy2 = Ui.Btn("Copy", "Copy the code (" + Bits.CharName(cp) + ")", () => { try { Clipboard.SetText(Bits.CharName(cp)); } catch { } });
+            var copy2 = Ui.Ghost("Copy", "Copy the code (" + Bits.CharName(cp) + ")", () => { try { Clipboard.SetText(Bits.CharName(cp)); } catch { } });
             copy2.Content = "Copy"; copy2.ToolTip = "Copy \"" + Bits.CharName(cp) + "\""; copy2.Margin = new Thickness(0, 6, 0, 0);
             var c2 = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
             c2.Children.Add(copy2); var lab = Bits.Muted("  the code"); c2.Children.Add(lab); c2.Margin = new Thickness(0, 4, 0, 0);
@@ -579,7 +604,7 @@ namespace HallowFonts
         UIElement ComparePage()
         {
             var dock = new DockPanel { Margin = new Thickness(24, 18, 24, 0) };
-            var clear = C.Compare.Count > 0 ? Ui.Btn("Clear", "Take all fonts out of compare", () => { C.Compare.Clear(); C.Fire(); Rebuild(); }) : null;
+            var clear = C.Compare.Count > 0 ? Ui.Ghost("Clear", "Take all fonts out of compare", () => { C.Compare.Clear(); C.Fire(); Rebuild(); }) : null;
             var head = Bits.Header("Compare", "Up to 4 families side by side. Tick the box on a font card (or Compare on its page) to add it.", clear);
             DockPanel.SetDock(head, Dock.Top); dock.Children.Add(head);
             var bar = new Grid { Margin = new Thickness(0, 0, 0, 12) };
@@ -596,7 +621,7 @@ namespace HallowFonts
                 var t = Bits.T(fams.Count == 0 ? "Nothing to compare yet" : "Add one more font", 15, "Text", FontWeights.SemiBold); t.HorizontalAlignment = HorizontalAlignment.Center; t.Margin = new Thickness(0, 12, 0, 4); sp.Children.Add(t);
                 var m = Bits.Muted("Tick the compare box on 2 to 4 font cards in All fonts."); m.HorizontalAlignment = HorizontalAlignment.Center; sp.Children.Add(m);
                 if (fams.Count == 1) { var one = Bits.Muted("In compare: " + fams[0].Name); one.HorizontalAlignment = HorizontalAlignment.Center; one.Margin = new Thickness(0, 8, 0, 0); sp.Children.Add(one); }
-                var go = Ui.Btn("Back", "All fonts", () => Go("fonts")); go.Content = "Back"; go.HorizontalAlignment = HorizontalAlignment.Center; go.Margin = new Thickness(0, 14, 0, 0); sp.Children.Add(go);
+                var go = Ui.Ghost("Back", "All fonts", () => Go("fonts")); go.Content = "Back"; go.HorizontalAlignment = HorizontalAlignment.Center; go.Margin = new Thickness(0, 14, 0, 0); sp.Children.Add(go);
                 dock.Children.Add(sp);
                 return dock;
             }
@@ -747,10 +772,10 @@ namespace HallowFonts
             ab.Children.Add(Ui.Small("Hallow Fonts v" + Program.Version + " - part of the Hallow family."));
             if (!string.IsNullOrEmpty(C.UpdateText)) ab.Children.Add(Ui.Small(C.UpdateText));
             var row = new WrapPanel { Margin = new Thickness(0, 10, 0, 0) };
-            var upd = C.HasUpdate ? Bits.Accent("Update now", null, () => C.InstallUpdate(this)) : Ui.Btn("Check for updates", null, () => { C.CheckForUpdate(true); C.Fire(); });
+            var upd = C.HasUpdate ? Bits.Accent("Update now", null, () => C.InstallUpdate(this)) : Ui.Ghost("Check for updates", null, () => { C.CheckForUpdate(true); C.Fire(); });
             upd.Margin = new Thickness(0, 0, 8, 6); row.Children.Add(upd);
-            var cr = Ui.Btn("Crash reports", "Open the crash reports folder (they stay on this PC)", () => C.OpenFolder(Crash.Dir)); cr.Margin = new Thickness(0, 0, 8, 6); row.Children.Add(cr);
-            var df = Ui.Btn("Open the data folder", null, () => C.OpenFolder(Paths.Dir)); df.Margin = new Thickness(0, 0, 8, 6); row.Children.Add(df);
+            var cr = Ui.Ghost("Crash reports", "Open the crash reports folder (they stay on this PC)", () => C.OpenFolder(Crash.Dir)); cr.Margin = new Thickness(0, 0, 8, 6); row.Children.Add(cr);
+            var df = Ui.Ghost("Open the data folder", null, () => C.OpenFolder(Paths.Dir)); df.Margin = new Thickness(0, 0, 8, 6); row.Children.Add(df);
             ab.Children.Add(row);
             var last = Crash.Last();
             ab.Children.Add(Ui.Small(last.HasValue ? "Last crash report: " + last.Value.ToString("d MMM yyyy HH:mm", CultureInfo.InvariantCulture) + " (on this PC only)." : "No crash reports."));

@@ -1,5 +1,8 @@
-﻿Hallow Fonts 1.0 - a better font manager for Windows 11
+﻿Hallow Fonts 1.1 - a better font manager for Windows 11
 =======================================================
+
+What's new in 1.1: a cleaner, calmer look matching Hallow Hub - text tabs along the top (collections in their own menu), borderless
+cards, quiet filter pills and buttons, a slim status bar.
 
 Install: double-click INSTALL.bat (no admin needed). Hallow Fonts goes to %LOCALAPPDATA%\Programs\Hallow Fonts with Start menu
 and Desktop shortcuts, and an entry in Settings > Apps to uninstall it.

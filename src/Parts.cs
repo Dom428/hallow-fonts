@@ -167,12 +167,12 @@ namespace HallowFonts
         }
         public static Border Card(UIElement child, Thickness pad)
         {
-            return new Border { Background = Ui.Res("Panel"), BorderBrush = Ui.Res("Line"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(12), Padding = pad, Child = child };
+            return new Border { Background = Ui.Res("Panel"), CornerRadius = new CornerRadius(10), Padding = pad, Child = child };   // v1.1: no outline
         }
         public static Button Accent(string label, string tip, Action click) { var b = Ui.Btn(label, tip, click); b.Style = Ui.St("Accent"); return b; }
         public static ToggleButton ChipBtn(string label, bool on, Action click)
         {
-            var b = new ToggleButton { Content = label, Style = Ui.St("Chip"), IsChecked = on, Margin = new Thickness(0, 0, 6, 6), Padding = new Thickness(12, 5, 12, 5) };
+            var b = new ToggleButton { Content = label, Style = Ui.St("Pill"), IsChecked = on, Margin = new Thickness(0, 0, 6, 6), Padding = new Thickness(12, 5, 12, 5) };
             b.Click += (s, e) => click();
             return b;
         }

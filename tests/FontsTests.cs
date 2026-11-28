@@ -471,7 +471,7 @@ namespace HallowFonts.Tests
             Ok(Family.PipeName("Fonts").Contains(".test"), "test mode: a pipe of its own (" + "HallowFamily.Fonts.<user>.test...)");
             Func<string, string> send = line => { string r = null; var t = new Thread(() => r = Family.Send("Fonts", line, 8000)); t.Start(); Pump(() => !t.IsAlive, 10000); return r; };
             var ping = send("ping");
-            Ok(ping != null && ping.StartsWith("ok ") && ping.Contains("\"app\":\"Fonts\"") && ping.Contains("\"version\":\"1.0\""), "ping over the pipe");
+            Ok(ping != null && ping.StartsWith("ok ") && ping.Contains("\"app\":\"Fonts\"") && ping.Contains("\"version\":\"" + Program.Version + "\""), "ping over the pipe");
             var status = send("status");
             Ok(status != null && status.StartsWith("ok ") && status.Contains("\"families\":") && status.Contains("\"duplicateGroups\":") && status.Contains("\"userFiles\":"), "status: counts");
             Ok(!status.Contains(":\\\\") && !status.Contains("Georgia") && !status.Contains("Arial") && !status.Contains(".ttf"), "status: no paths, no font names, no file names");

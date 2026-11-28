@@ -1,7 +1,7 @@
 // Hallow Fonts - the Hallow family link (v1): a named pipe other Hallow apps talk to ("HallowFamily.Fonts.<user>"),
 // "HallowFonts.exe --cmd <line>" for scripts, and status.json for apps that only read. Only this Windows user can open the pipe,
 // never over the network. Nothing private goes OUT over it: counts and states only - never a font name, file, folder or path.
-//   ping                                  -> ok {"app":"Fonts","version":"1.0","look":"dark"}
+//   ping                                  -> ok {"app":"Fonts","version":"1.1","look":"dark"}
 //   status                                -> ok <the same JSON as status.json>
 //   open [fonts|favourites|recent|duplicates|compare|settings]  -> ok (brings the window up on that page; no argument = Fonts)
 //   open <file.ttf|.otf|.ttc>             -> ok (the install dialog for that file - Hallow Files' "Install font" uses this)

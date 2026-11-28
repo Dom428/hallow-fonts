@@ -1,0 +1,84 @@
+# Hallow Fonts
+
+A better font manager for Windows 11, and part of the Hallow family. It lists every installed font as families with their styles, in a fast grid of live previews. You can compare fonts, install them just for you with no admin, and clean out duplicates.
+
+## Features
+
+- **Every installed font.** System-wide fonts (`C:\Windows\Fonts` and `HKLM\...\Fonts`) and per-user fonts (`%LOCALAPPDATA%\Microsoft\Windows\Fonts` and `HKCU\...\Fonts`). Files in those folders that aren't registered are listed too. Legacy bitmap `.fon` fonts are hidden unless you switch them on in Settings.
+- **Families and styles.** Faces are grouped by their typographic family (name IDs 16/17, falling back to 1/2). For example, "Segoe UI Semibold" sits under Segoe UI. Styles are ordered by width, then weight, then upright before italic.
+- **Fast grid of live previews.** Each card is drawn in its own font, with your own sample text and a 12–96 px size slider. The grid is virtualized (a recycling `VirtualizingStackPanel` of rows), so hundreds of families scroll smoothly.
+- **Search and filters.**
+  - Search by name, style, designer or maker.
+  - Filter by serif, sans serif, monospaced, script, display or symbols. The class comes from PANOSE, the OS/2 family class, `post.isFixedPitch` and name heuristics.
+  - Also filter by variable fonts, per-user or system, and recently installed (the last 30 days; Windows' own fonts don't count).
+- **A page per family:**
+  - Every style with a preview.
+  - A character map of every character the face has (from its `cmap`). Click a character to see it large and copy it or its `U+` code.
+  - Metadata: full name, designer, maker, version, licence and licence link, embedding rights (OS/2 `fsType`), format, glyph count, variable axes and named styles, supported scripts, per-user or system, date added, file and size.
+- **Compare** 2–4 families side by side: regular, bold and italic at your size, the alphabet, figures and punctuation.
+- **Install** `.ttf`, `.otf`, `.ttc` and `.otc` files just for you, with no admin. You can drop files on the window or the dialog, use **Install fonts...**, or open a font file with `HallowFonts.exe <file>` or `--cmd open <file>`. The dialog shows each file in its own font and says whether it's new, an update of your older copy, already installed (same or newer version), a duplicate in the list, or not a font. The exact steps are shown before anything happens. Installing:
+  1. copies the file to `%LOCALAPPDATA%\Microsoft\Windows\Fonts`, as `name_2.ttf` if that name is taken;
+  2. adds `HKCU\Software\Microsoft\Windows NT\CurrentVersion\Fonts` with `"<Full name> (TrueType|OpenType)" = <full path>`;
+  3. calls `AddFontResource`;
+  4. sends one `WM_FONTCHANGE` at the end.
+- **Uninstall.** A per-user font is unloaded (`RemoveFontResource`), its HKCU value is deleted, its file goes to the Recycle Bin, and `WM_FONTCHANGE` is sent.
+  - A **system** font is removed only after you click **Remove with admin...**. Hallow Fonts then starts again with Windows' admin prompt (`--admin-helper <plan> <sha256>`). That helper runs only the explicit list it was given and re-checks every step: system scope only, remove steps only, the file must be in `C:\Windows\Fonts`, and it must not be one of Windows' own fonts.
+  - **Windows' core fonts are never removed.** This covers Segoe (all), Sitka, Microsoft-named fonts, Arial, Times New Roman, Calibri, Cambria, Consolas, Georgia, Verdana, Tahoma, the CJK and Indic UI fonts, `.fon` and others. The list is in `Catalog.cs`, under `Protected`.
+- **Duplicates.** Finds the same family and style in more than one file and keeps the newest version. When versions are equal, the system copy is kept and the per-user copy is the extra. **Remove older copies** removes your own older copies without admin. Older system copies need the admin step, and Windows' own fonts are always kept.
+- **Favourites and collections.** Star a family, or put it in named collections. Collections can be renamed or deleted from the sidebar's right-click menu. They're saved in `%APPDATA%\HallowFonts\collections.json`.
+- **Export a family:** copies its font files to `<folder>\<Family>`.
+
+Fonts are read by Hallow Fonts' own small OpenType reader (`OpenType.cs`, read only). It reads the name, OS/2, head, post, fvar and maxp tables, and `cmap` on demand. Previews and characters are drawn by WPF (DirectWrite underneath) straight from each font **file**. That's why per-user fonts, fonts that aren't installed yet, and every face of a `.ttc` all preview the same way. A variable font that WPF only knows by its named-instance family (for example "Segoe UI Variable Text") is found through `GlyphTypeface`.
+
+## Hallow family conventions
+
+| | |
+|---|---|
+| Window | A normal window, no tray icon. A second start brings the first window up, and font files given on its command line open the install dialog in the running copy. |
+| Pipe | `HallowFamily.Fonts.<user>`, open only to this Windows user and never over the network. Replies are one line of JSON. |
+| `--cmd <line>` | `ping` · `status` (counts only) · `open [fonts\|favourites\|recent\|duplicates\|compare\|settings]` · `open <file.ttf\|.otf\|.ttc>` (the install dialog; nothing is installed until you click) · `menu` / `invoke <id>` (Hub's menu: fonts, favourites, duplicates, rescan, settings) · `quit` (refused with `error busy` while an install or removal runs). Exit code 0 = ok, 1 = error, 2 = not running. |
+| `status.json` | `%APPDATA%\HallowFonts\status.json` holds **counts only**: families, styles, files, systemFiles, userFiles, bitmapFiles, variableFamilies, recentlyInstalled, duplicateGroups, favourites, collections, comparing, installedThisSession, uninstalledThisSession, loading, busy, look and lastCrash. It never contains a font name, file name or path. |
+| Look | `%APPDATA%\Hallow\theme.json` gives light, dark or system mode plus the accent. The app's own setting (Follow Hallow / Dark / Light) wins. Fonts' own accent is periwinkle `#B8A6FF`. The title bar follows the look. |
+| Crash reports | `%APPDATA%\HallowFonts\crashes\` keeps the newest 20. Paths are scrubbed from messages, and nothing is sent anywhere. |
+| Updates | From GitHub releases of `Dom428/hallow-fonts`. The app asks first and checks the zip's SHA-256 against GitHub's digest. |
+| DPI | `src\app.manifest` makes the app per-monitor DPI aware v2. It runs as the user (`asInvoker`); only the admin helper asks for admin, and only when you click. |
+| Icons | Font Awesome Free 7.3.1 path data, copied from sibling Hallow apps by `tools\gen-icons.ps1` (nothing is downloaded). The app icon comes from `tools\make-icon.ps1`. |
+| `--snap <folder>` | PNGs of every page in dark and light, at 1240 and 940 px wide, plus the install dialog (new, steps, done) and both confirm boxes. It uses a fake registry that lists some of `C:\Windows\Fonts` (read only) and per-user copies in a temp folder that is removed afterwards. No settings are saved, no pipe is opened and nothing is shown. |
+| `--probe` | Read-only counts of this PC's fonts, for developers. Its store refuses every write. |
+| Test mode | When `HALLOW_FONTS_TESTDIR` is set, everything goes into that folder, and the app uses a **fake** font store there (`<dir>\store`). No real font is installed or removed, no real Fonts key is written, no `WM_FONTCHANGE` is sent, and the pipe gets a name of its own. |
+
+### What other Hallow apps need to do
+
+- **Hallow Hub:** add Fonts to the family list. Read `HallowFamily.Fonts.<user>` and `status.json` (show families, duplicateGroups and userFiles), and use `menu` / `invoke` for its tile menu. Use the periwinkle accent `#B8A6FF` for the tile.
+- **Hallow Setup:** offer Hallow Fonts as an optional app. Install with `package\Install.ps1` (per user, no admin), check for `%LOCALAPPDATA%\Programs\Hallow Fonts\HallowFonts.exe`, and get updates from `Dom428/hallow-fonts` releases (a zip holding `Install.ps1`).
+- **Hallow Files:** add **"Install font"** to the right-click menu for `.ttf`, `.otf`, `.ttc` and `.otc` files. It should run `HallowFonts.exe --cmd open "<file>"`. If that exits with code 2 (Fonts isn't running), start `HallowFonts.exe "<file>"` instead. Either way the install dialog opens and shows what will happen; nothing is installed until the user clicks **Install for me**. Optionally, add "Preview in Hallow Fonts" as the same call.
+
+## Building
+
+You need only the C# compiler that ships with Windows (.NET Framework 4.8, C# 5).
+
+```powershell
+.\build.ps1          # HallowFonts.exe
+.\build.ps1 -Tests   # also tests\FontsTests.exe
+.\tests\FontsTests.exe
+.\HallowFonts.exe --snap .\snaps
+```
+
+The tests read a handful of fonts from `C:\Windows\Fonts`, **copied** read-only into `%TEMP%\HallowFontsTest<pid>`, and do every font operation on a fake store there. They cover:
+
+- the OpenType reader (names, OS/2, head, post, fvar, cmap, collections, broken files) and version parsing;
+- family and style grouping, classification on real files and synthetic PANOSE / OS/2 / name cases, scripts and metadata;
+- the catalogue through the fake store: registered, unregistered, missing, bitmap, per-user and system fonts;
+- install plans: verdicts, paths, HKCU values, `_2` names, one `WM_FONTCHANGE`, updates of an older copy;
+- uninstall plans: per-user steps, core fonts refused, fonts outside the Fonts folders only unregistered;
+- the admin step: nothing without the click, a cancelled prompt, the helper's own checks, SHA-256 and plan-folder checks;
+- duplicates and keep-newest;
+- collections persistence and export;
+- the window's pages and filters, built headless;
+- the pipe and `status.json` (no names, no paths).
+
+The test folder is removed file by file at the end.
+
+`package\` holds `INSTALL.bat`, `Install.ps1`, `Uninstall.ps1`, `README.txt` and the Font Awesome licence; `HallowFonts.exe` is copied in at release.
+
+Icons: Font Awesome Free by Fonticons, Inc., licensed CC BY 4.0 (`FontAwesome-LICENSE.txt`).

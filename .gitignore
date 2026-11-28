@@ -1,0 +1,5 @@
+﻿# build output
+HallowFonts.exe
+tests/FontsTests.exe
+snaps/
+package/HallowFonts.exe

@@ -42,11 +42,24 @@ namespace HallowFonts
             var e = (Path.GetExtension(path ?? "") ?? "").ToLowerInvariant();
             return Extensions.Contains(e);
         }
+        // 1.2: what can be installed: the above plus WOFF (.woff - unpacked to .ttf / .otf); .woff2 is recognised so it can be refused with a reason
+        public static bool IsInstallable(string path) { return IsFontExt(path) || Woff.IsWoff(path) || Woff.IsWoff2(path); }
+        // the font file's bytes as an sfnt stream (a .woff is unpacked in memory)
+        public static Stream OpenFont(string path)
+        {
+            var f = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            var head = new byte[4]; int n = f.Read(head, 0, 4); f.Position = 0;
+            if (n == 4 && head[0] == 'w' && head[1] == 'O' && head[2] == 'F')
+            {
+                using (f) { var all = new byte[f.Length]; int got = 0; while (got < all.Length) { int k = f.Read(all, got, all.Length - got); if (k <= 0) break; got += k; } return new MemoryStream(Woff.ToSfnt(all), false); }
+            }
+            return f;
+        }
 
         // all faces in the file; throws InvalidDataException for anything that isn't an OpenType font
         public static List<FaceInfo> Read(string path)
         {
-            using (var f = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+            using (var f = OpenFont(path))
                 return Read(f);
         }
         public static List<FaceInfo> Read(Stream s)
@@ -54,6 +67,11 @@ namespace HallowFonts
             var r = new BE(s);
             if (s.Length < 12) throw new InvalidDataException("too small");
             var tag = r.Tag(0);
+            if (tag == "wOFF" || tag == "wOF2")   // 1.2: WOFF from a stream
+            {
+                var all = new byte[s.Length]; s.Position = 0; int got = 0; while (got < all.Length) { int k = s.Read(all, got, all.Length - got); if (k <= 0) break; got += k; }
+                return Read(new MemoryStream(Woff.ToSfnt(all), false));
+            }
             var list = new List<FaceInfo>();
             if (tag == "ttcf")
             {
@@ -153,7 +171,7 @@ namespace HallowFonts
         // ---- cmap: every character the face maps to a real glyph (on demand: the detail view, scripts, compare)
         public static List<int> Characters(string path, int index)
         {
-            using (var f = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+            using (var f = OpenFont(path))
             {
                 var r = new BE(f);
                 long at = 0;

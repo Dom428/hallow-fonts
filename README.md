@@ -2,6 +2,25 @@
 
 A better font manager for Windows 11, and part of the Hallow family. It lists every installed font as families with their styles, in a fast grid of live previews. You can compare fonts, install them just for you with no admin, and clean out duplicates.
 
+## What's new in 1.2
+
+- **Variable fonts: axis sliders.** A variable family's page has a **Variable axes** card: a slider for every axis in the font's
+  `fvar` table (weight, width, slant, italic, optical size, grade or the font's own, with their names from the font), a live
+  preview of your sample text at those values, **Reset**, and the font's **named styles** as pills - click one to jump to it; the
+  line under the preview says which named style you're on, or "Between named styles". WPF can only draw a variable font's named
+  styles, so the preview is drawn by Hallow Fonts itself from the font's outlines (`VarFont.cs`: `glyf` / `loca`, `gvar` deltas with
+  shared and private points, intermediate regions and IUP, `avar`, and the advance widths from `gvar`'s phantom points). It's a
+  letter preview (no kerning). CFF2 (PostScript-outline) variable fonts list their axes and named styles, but in-between values
+  aren't drawn.
+- **Search the character map.** Type the character itself, its code (`U+20AC`, `20ac`, `0x20AC`, or the decimal Alt code
+  `8364`), the start of a code for a block (`U+20A`), or words of its name (`euro`, `e acute`). Names come from Windows' own
+  Unicode name list (`getuname.dll`, the one Character Map uses) and are shown under the selected character too.
+- **WOFF web fonts.** `.woff` files can be installed (drop them, Install fonts..., or open one): each table is unpacked with
+  .NET's own `DeflateStream` and the `.ttf` / `.otf` inside is what's installed (the steps say "Unpack ... as ...ttf"); not yet
+  installed `.woff` files preview from an unpacked copy in a local cache. **WOFF2 isn't supported:** it's compressed with Brotli,
+  which .NET Framework 4.8 doesn't include, and Hallow Fonts adds no libraries - a `.woff2` is listed as skipped with that reason.
+- The update notice and install question show a patch release's full number (v1.2.1).
+
 ## What's new in 1.1
 
 - A cleaner, calmer look matching Hallow Hub: text tabs along the top instead of the sidebar (collections in a Collections menu with

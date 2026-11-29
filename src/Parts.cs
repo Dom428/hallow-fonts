@@ -31,7 +31,7 @@ namespace HallowFonts
                 var names = new List<string> { f.LegacyFamily, f.Family };
                 try
                 {
-                    var gt = new GlyphTypeface(new Uri(f.File + (f.Index > 0 ? "#" + f.Index : "")));
+                    var gt = new GlyphTypeface(new Uri(Woff.PreviewPath(f.File) + (f.Index > 0 ? "#" + f.Index : "")));
                     names.AddRange(gt.Win32FamilyNames.Values); names.AddRange(gt.FamilyNames.Values);
                 }
                 catch { }
@@ -46,14 +46,15 @@ namespace HallowFonts
         }
         static bool Resolve(FontFace f, string name, Resolved r)
         {
-            var dir = Path.GetDirectoryName(f.File).TrimEnd('\\') + "\\";
-            var fam = new FontFamily(new Uri(dir), "./" + Path.GetFileName(f.File) + "#" + name);
+            var file = Woff.PreviewPath(f.File);   // 1.2: a .woff is drawn from its unpacked copy
+            var dir = Path.GetDirectoryName(file).TrimEnd('\\') + "\\";
+            var fam = new FontFamily(new Uri(dir), "./" + Path.GetFileName(file) + "#" + name);
             // the typeface of THIS face: same file (and face index for a collection), closest weight, same slant
             Typeface best = null; int bestScore = int.MaxValue;
             foreach (var tf in fam.GetTypefaces())
             {
                 GlyphTypeface g; if (!tf.TryGetGlyphTypeface(out g)) continue;
-                if (!string.Equals(Path.GetFileName(g.FontUri.LocalPath), Path.GetFileName(f.File), StringComparison.OrdinalIgnoreCase)) continue;
+                if (!string.Equals(Path.GetFileName(g.FontUri.LocalPath), Path.GetFileName(file), StringComparison.OrdinalIgnoreCase)) continue;
                 int idx = 0; var frag = g.FontUri.Fragment.TrimStart('#'); int.TryParse(frag, out idx);
                 if (idx != f.Index) continue;
                 if ((g.StyleSimulations & StyleSimulations.BoldItalicSimulation) != 0) continue;

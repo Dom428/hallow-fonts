@@ -59,6 +59,7 @@ namespace HallowFonts.Tests
                 Export();
                 UiAndFilters();
                 PipeAndStatus();
+                Tests12.All(Ok, Inputs, NewStore);   // tests\FontsTests12.cs (1.2: variable axes, character search, WOFF, update text)
             }
             catch (Exception e) { fail++; Console.WriteLine("FAIL exception: " + e); }
             Family.Stopping = true;

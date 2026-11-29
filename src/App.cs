@@ -24,14 +24,14 @@ using System.Windows.Threading;
 [assembly: AssemblyProduct("Hallow Fonts")]
 [assembly: AssemblyCompany("Hallow")]
 [assembly: AssemblyDescription("A better font manager: live previews, compare, install per user, duplicates")]
-[assembly: AssemblyVersion("1.1.0.0")]
-[assembly: AssemblyFileVersion("1.1.0.0")]
+[assembly: AssemblyVersion("1.2.0.0")]
+[assembly: AssemblyFileVersion("1.2.0.0")]
 
 namespace HallowFonts
 {
     public static class Program
     {
-        public const string Version = "1.1";
+        public const string Version = "1.2";
         [STAThread]
         public static int Main(string[] args)
         {
@@ -289,7 +289,7 @@ namespace HallowFonts
             var a = (arg ?? "").Trim().Trim('"');
             if (Win == null) return "no window";
             if (a.Length == 0 || Pages.Contains(a.ToLowerInvariant())) { Win.Go(a.Length == 0 ? "fonts" : a.ToLowerInvariant()); Win.Bring(); return null; }
-            if (!OpenType.IsFontExt(a)) return "not a font file (.ttf, .otf, .ttc)";
+            if (!OpenType.IsInstallable(a)) return "not a font file (.ttf, .otf, .ttc, .woff)";
             if (!File.Exists(a)) return "no such file";
             if (Busy) return "busy";
             var file = a;
@@ -355,7 +355,7 @@ namespace HallowFonts
                     S.LastUpdateCheck = DateTime.Now.ToString("s"); S.Save();
                     if (r == null) { if (manual) UpdateText = "Couldn't reach GitHub - try again later."; }
                     else if (!Updater.IsNewer(r)) { if (manual) UpdateText = "You have the newest version (v" + Program.Version + ")."; }
-                    else { pending = r; UpdateText = "Hallow Fonts v" + r.Version.ToString(2) + " is available."; if (!manual) Message = UpdateText + " Settings > About installs it."; }
+                    else { pending = r; UpdateText = "Hallow Fonts v" + Updater.Pretty(r.Version) + " is available."; if (!manual) Message = UpdateText + " Settings > About installs it."; }
                     Fire();
                 }));
             }) { IsBackground = true }.Start();
@@ -365,7 +365,7 @@ namespace HallowFonts
         {
             if (pending == null) return;
             if (Busy) { MessageBox.Show(owner, "A font install or removal is still running - update when it's done.", "Update Hallow Fonts"); return; }
-            if (MessageBox.Show(owner, "Install Hallow Fonts v" + pending.Version.ToString(2) + " now?\n\nIt downloads from GitHub, checks the file, and reopens by itself.", "Update Hallow Fonts", MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
+            if (MessageBox.Show(owner, "Install Hallow Fonts v" + Updater.Pretty(pending.Version) + " now?\n\nIt downloads from GitHub, checks the file, and reopens by itself.", "Update Hallow Fonts", MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
             var r = pending; UpdateText = "Updating..."; Fire();
             new Thread(() => { var err = Updater.Install(r); ui.BeginInvoke(new Action(() => { UpdateText = err ?? "Installing - Hallow Fonts reopens by itself."; Fire(); })); }) { IsBackground = true }.Start();
         }

@@ -3,7 +3,8 @@
 #   .\build.ps1 -Tests   also tests\FontsTests.exe: the OpenType reader on real font files COPIED into a temp folder, family / style
 #                        grouping, classification heuristics, scripts, install / uninstall plans on a FAKE store (paths, registry values,
 #                        Windows' core fonts refused, the admin step only when confirmed and re-checked by the helper), duplicates with
-#                        keep-newest, collections persistence, export, pipe / status (counts only, no paths). Nothing real is installed,
+#                        keep-newest, collections persistence, export, pipe / status (counts only, no paths); 1.2: variable
+#                        outlines (a made-up variable font + a Bahnschrift copy), axis sliders, character search, WOFF. Nothing real is installed,
 #                        removed or registered; no WM_FONTCHANGE is sent - every write goes to a fake store in %TEMP%.
 param([switch]$Tests)
 $ErrorActionPreference = 'Stop'

@@ -26,7 +26,9 @@ namespace HallowFonts
             var f = System.IO.Path.GetFileName(Path ?? "");
             switch (Kind)
             {
-                case StepKind.Copy: return "Copy " + System.IO.Path.GetFileName(From ?? "") + " to your fonts folder" + (f != System.IO.Path.GetFileName(From ?? "") ? " as " + f : "");
+                case StepKind.Copy:
+                    if (Woff.IsWoff(From)) return "Unpack " + System.IO.Path.GetFileName(From ?? "") + " (WOFF) into your fonts folder as " + f;   // 1.2
+                    return "Copy " + System.IO.Path.GetFileName(From ?? "") + " to your fonts folder" + (f != System.IO.Path.GetFileName(From ?? "") ? " as " + f : "");
                 case StepKind.SetValue: return "Register \"" + Name + "\" for you";
                 case StepKind.AddResource: return "Make " + f + " available now";
                 case StepKind.RemoveResource: return "Unload " + f;
@@ -74,7 +76,8 @@ namespace HallowFonts
             {
                 var v = new FileVerdict { Source = src, Title = Path.GetFileName(src) };
                 plan.Files.Add(v);
-                if (!OpenType.IsFontExt(src)) { v.Status = "notfont"; v.Note = "Not a .ttf, .otf or .ttc file"; continue; }
+                if (Woff.IsWoff2(src)) { v.Status = "notfont"; v.Note = Woff.Woff2Note; continue; }   // 1.2: no Brotli in .NET Framework
+                if (!OpenType.IsInstallable(src)) { v.Status = "notfont"; v.Note = "Not a .ttf, .otf, .ttc or .woff file"; continue; }
                 List<FaceInfo> infos;
                 try { infos = store.ReadFaces(src); } catch { v.Status = "notfont"; v.Note = "Not a font file (or it's damaged)"; continue; }
                 v.Faces = infos.Select(i => { var f = Catalog.FromInfo(i, src); f.Source = FontSource.User; f.Collection = infos.Count > 1; return f; }).ToList();
@@ -98,7 +101,7 @@ namespace HallowFonts
                 foreach (var file in older.GroupBy(f => f.File, StringComparer.OrdinalIgnoreCase))
                     plan.Steps.AddRange(RemoveSteps(store, file.First(), FontSource.User, plan));
                 // where it goes: the file name, or name_2.ttf ... when that's taken
-                var name = Path.GetFileName(src); var dest = Path.Combine(userDir, name);
+                var name = Woff.IsWoff(src) ? Woff.InstalledName(src) : Path.GetFileName(src); var dest = Path.Combine(userDir, name);   // 1.2: a .woff goes in as .ttf / .otf
                 for (int i = 2; (store.Exists(dest) && !older.Any(o => string.Equals(o.File, dest, StringComparison.OrdinalIgnoreCase))) || usedDest.Contains(dest); i++)
                     dest = Path.Combine(userDir, Path.GetFileNameWithoutExtension(name) + "_" + i + Path.GetExtension(name));
                 usedDest.Add(dest);

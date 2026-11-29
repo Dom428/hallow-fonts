@@ -105,7 +105,8 @@ namespace HallowFonts
         {
             Guard(FontSource.User, to);
             Directory.CreateDirectory(Path.GetDirectoryName(to));
-            File.Copy(from, to, false);
+            if (Woff.IsWoff(from)) Woff.Unpack(from, to);   // 1.2: the .ttf / .otf inside the WOFF
+            else File.Copy(from, to, false);
         }
         public void DeleteFile(string path)
         {
@@ -200,8 +201,10 @@ namespace HallowFonts
         public void CopyIn(string from, string to)
         {
             Check(to); if (!FontKeys.Inside(to, UserDir)) throw new InvalidOperationException("Installs only go to the per-user folder.");
-            File.Copy(from, to, false); File.SetAttributes(to, FileAttributes.Normal);
-            Note("copy " + Path.GetFileName(from) + " -> " + Rel(to));
+            if (Woff.IsWoff(from)) Woff.Unpack(from, to);   // 1.2: the .ttf / .otf inside the WOFF
+            else File.Copy(from, to, false);
+            File.SetAttributes(to, FileAttributes.Normal);
+            Note((Woff.IsWoff(from) ? "unpack " : "copy ") + Path.GetFileName(from) + " -> " + Rel(to));
         }
         public void DeleteFile(string path)
         {

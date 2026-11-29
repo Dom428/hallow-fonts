@@ -106,6 +106,18 @@ namespace HallowFonts
                         Make(root, wide, out c, out w); w.OpenDetail(c.Find("Georgia")); w.SelectedChar = 0x20AC; w.Rebuild(); Save(w, dir, "detail-full-" + tag, wide, 0);
                         Make(root, wide, out c, out w); var bahn = c.Find("Bahnschrift"); if (bahn != null) { w.OpenDetail(bahn); Save(w, dir, "detail-variable-" + tag, wide, h); }
                         Make(root, wide, out c, out w); var emo = c.Find("Segoe UI Emoji"); if (emo != null) { w.OpenDetail(emo); Save(w, dir, "detail-emoji-" + tag, wide, h); }
+                        // 1.2: the character map's search, by name and by the start of a code
+                        Make(root, wide, out c, out w); w.OpenDetail(c.Find("Georgia")); w.CharQuery = "sign"; w.SelectedChar = 0x20AC; Save(w, dir, "detail-charsearch-name-" + tag, wide, 0);
+                        Make(root, wide, out c, out w); w.OpenDetail(c.Find("Georgia")); w.CharQuery = "U+20A"; Save(w, dir, "detail-charsearch-code-" + tag, wide, 0);
+                        Make(root, wide, out c, out w); w.OpenDetail(c.Find("Georgia")); w.CharQuery = "zzz"; Save(w, dir, "detail-charsearch-none-" + tag, wide, 0);
+                    }
+                    // 1.2: axis sliders on a variable family, moved away from the default (Bahnschrift: bolder and condensed; Segoe UI Variable: bold, small optical size)
+                    foreach (var vn in new[] { "Bahnschrift", "Segoe UI Variable" })
+                    {
+                        Make(root, wide, out c, out w); var vg = c.Find(vn) ?? c.Cat.Families.FirstOrDefault(x => x.Name.StartsWith(vn)); if (vg == null) continue;
+                        w.OpenDetail(vg); var vf = VarFont.Load(vg.Main.File, vg.Main.Index); if (vf == null) continue;
+                        w.SetAxes(vf.Axes.Select(a => a.Tag == "wdth" || a.Tag == "opsz" ? a.Min : a.Default + (a.Max - a.Default) * 0.7).ToArray());
+                        Save(w, dir, "detail-axes-" + vn.Replace(" ", "").ToLowerInvariant() + "-" + tag, wide, h);
                     }
                     Make(root, wide, out c, out w); w.Go("compare"); Save(w, dir, "compare-" + tag, wide, h);
                     Make(root, wide, out c, out w); w.Go("duplicates"); Save(w, dir, "duplicates-" + tag, wide, h);
@@ -131,6 +143,22 @@ namespace HallowFonts
                     w.ClosingForQuit = true; w.Close();
                     // reset the per-user folder for the next look
                     foreach (var s in plan.Steps.Where(x => x.Kind == StepKind.Copy && x.Ok)) try { File.Delete(s.Path); } catch { }
+                }
+                // 1.2: a .woff (unpacked to a .ttf when it's installed) and a .woff2 (refused, with the reason) - both made here
+                {
+                    var cor = Path.Combine(Demo.WinFonts, "corbel.ttf");
+                    if (File.Exists(cor))
+                    {
+                        Woff.CacheDir = Path.Combine(root, "woff-cache");
+                        var woff = Path.Combine(root, "downloads", "Corbel.woff"); var woff2 = Path.Combine(root, "downloads", "Brand-Sans.woff2");
+                        Directory.CreateDirectory(Path.GetDirectoryName(woff));
+                        File.WriteAllBytes(woff, Woff.FromSfnt(File.ReadAllBytes(cor))); File.WriteAllBytes(woff2, new byte[] { (byte)'w', (byte)'O', (byte)'F', (byte)'2', 0, 1, 0, 0 });
+                        Controller c; MainWindow w; Make(root, 1240, out c, out w);
+                        var files = new List<string> { woff, woff2 };
+                        var d = new InstallDialog(c, c.PlanInstall(files)) { ShowSteps = true }; d.Build();
+                        Snap.Save(d, Path.Combine(dir, "install-woff-" + look + ".png"), 640, 0); d.Close();
+                        w.ClosingForQuit = true; w.Close();
+                    }
                 }
                 // the confirm boxes: a per-user uninstall, and the explicit admin step for a system font
                 {

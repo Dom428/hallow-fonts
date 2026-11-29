@@ -1,5 +1,9 @@
-﻿Hallow Fonts 1.1 - a better font manager for Windows 11
+﻿Hallow Fonts 1.2 - a better font manager for Windows 11
 =======================================================
+
+What's new in 1.2: sliders for a variable font's axes (weight, width, slant, optical size ...) on its page, with a live preview
+and its named styles; search in the character map (type the character, its code like U+20AC, or its name); .woff web fonts can
+be installed (as the .ttf inside them). .woff2 isn't supported yet - it needs Brotli, which isn't part of .NET Framework.
 
 What's new in 1.1: a cleaner, calmer look matching Hallow Hub - text tabs along the top (collections in their own menu), borderless
 cards, quiet filter pills and buttons, a slim status bar.

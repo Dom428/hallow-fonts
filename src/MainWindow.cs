@@ -22,6 +22,8 @@ namespace HallowFonts
         public string CollectionName;
         public string Search = "", ClassFilter = "all", SourceFilter = "all"; public bool VariableOnly;
         public FontGroup Detail; public FontFace DetailFace; public int SelectedChar = -1; string detailBack = "fonts";
+        public string CharQuery = "";            // 1.2: the character map's search
+        public double[] AxisValues; FontFace axisFace;   // 1.2: where the axis sliders are (user units, in fvar's axis order)
         public double? ForceWidth;               // --snap: the width the page is drawn at
         ItemsControl grid; int gridCols; TextBlock gridCount; TextBox searchBox;
         readonly DispatcherTimer gridSoon = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(90) };
@@ -55,7 +57,7 @@ namespace HallowFonts
             try
             {
                 var f = d.GetData(DataFormats.FileDrop) as string[];
-                return f == null ? new List<string>() : f.Where(OpenType.IsFontExt).ToList();
+                return f == null ? new List<string>() : f.Where(OpenType.IsInstallable).ToList();
             }
             catch { return new List<string>(); }
         }
@@ -381,7 +383,7 @@ namespace HallowFonts
         void PickAndInstall()
         {
             if (C.SnapMode) return;
-            var d = new Microsoft.Win32.OpenFileDialog { Title = "Install fonts", Filter = "Fonts (*.ttf;*.otf;*.ttc;*.otc)|*.ttf;*.otf;*.ttc;*.otc", Multiselect = true };
+            var d = new Microsoft.Win32.OpenFileDialog { Title = "Install fonts", Filter = "Fonts (*.ttf;*.otf;*.ttc;*.otc;*.woff)|*.ttf;*.otf;*.ttc;*.otc;*.woff;*.woff2", Multiselect = true };
             if (d.ShowDialog(this) == true) C.OpenInstall(d.FileNames.ToList());
         }
 
@@ -389,8 +391,10 @@ namespace HallowFonts
         public void OpenDetail(FontGroup g)
         {
             if (Page != "detail") detailBack = Page;
-            Detail = g; DetailFace = g.Main; SelectedChar = -1; Page = "detail"; searchBox = null; Rebuild();
+            Detail = g; DetailFace = g.Main; SelectedChar = -1; CharQuery = ""; AxisValues = null; axisFace = null; Page = "detail"; searchBox = null; Rebuild();
         }
+        // --snap / tests: put the axis sliders somewhere (user units, in the font's axis order)
+        public void SetAxes(double[] values) { axisFace = DetailFace ?? (Detail == null ? null : Detail.Main); AxisValues = values; Rebuild(); }
         Border charPanel; Border lastCell;
         UIElement DetailPage()
         {
@@ -430,8 +434,10 @@ namespace HallowFonts
             var big = FaceFonts.Preview(f, string.IsNullOrEmpty(C.S.SampleText) ? g.Name : C.S.SampleText, Math.Max(44, C.S.PreviewSize), true);
             big.MaxHeight = Math.Max(44, C.S.PreviewSize) * 2.8; big.Margin = new Thickness(2, 0, 0, 14);
             body.Children.Add(big);
-            // styles | about
             double wAll = PageWidth - 14;
+            // 1.2: a variable face - axis sliders with a live preview, and its named styles
+            if (f.Variable) { var vc = VariationCard(f, g, wAll); if (vc != null) { vc.Margin = new Thickness(0, 0, 0, 14); body.Children.Add(vc); } }
+            // styles | about
             var two = new Grid { Margin = new Thickness(0, 0, 0, 14) };
             two.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             two.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(14) });
@@ -459,6 +465,83 @@ namespace HallowFonts
             return outer;
         }
         static FrameworkElement Space(FrameworkElement e) { e.Margin = new Thickness(6, 0, 0, 0); return e; }
+
+        // ---- 1.2: variable axes. Sliders for every axis in the font's fvar table (weight, width, slant, optical size ...), a preview
+        // drawn from the font's own outlines at those values (VarFont.cs - WPF can't draw in-between values), and the named styles
+        public System.Windows.Shapes.Path AxisPreview; public TextBlock AxisState;   // tests / snaps look at these
+        Border VariationCard(FontFace f, FontGroup g, double wAll)
+        {
+            var vf = VarFont.Load(f.File, f.Index); if (vf == null) return null;
+            if (axisFace != f || AxisValues == null || AxisValues.Length != vf.Axes.Count) { AxisValues = vf.Defaults(); axisFace = f; }
+            var values = AxisValues;
+            var sp = new StackPanel();
+            var hdr = new DockPanel { Margin = new Thickness(0, 0, 0, 4) };
+            var reset = Ui.Ghost("Reset", "Back to the font's default (" + string.Join(", ", vf.Axes.Select(a => a.Tag + " " + VarFont.Num(a.Default))) + ")", null);
+            DockPanel.SetDock(reset, Dock.Right); hdr.Children.Add(reset);
+            hdr.Children.Add(Ui.Label("VARIABLE AXES"));
+            sp.Children.Add(hdr);
+            bool narrow = wAll < 980;
+            var grid = new Grid();
+            if (!narrow) { grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(320) }); grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(20) }); grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }); }
+            var sliders = new StackPanel();
+            var sls = new Dictionary<int, Slider>(); var vals = new Dictionary<int, TextBlock>();
+            var pills = new WrapPanel { Margin = new Thickness(0, 10, 0, 0) };
+            var state = Bits.Muted(""); AxisState = state; state.Margin = new Thickness(0, 8, 0, 0); state.TextWrapping = TextWrapping.Wrap;
+            double size = Math.Max(36, Math.Min(72, C.S.PreviewSize * 1.6));
+            double previewW = narrow ? wAll - 2 * 16 - 28 : wAll - 2 * 16 - 340 - 28;
+            var path = new System.Windows.Shapes.Path { Fill = Ui.Res("Text"), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, SnapsToDevicePixels = false };
+            AxisPreview = path;
+            var pv = new Border { Background = Ui.Res("Bg"), CornerRadius = new CornerRadius(8), Padding = new Thickness(14, 12, 14, 12), ClipToBounds = true, Child = path, MinHeight = size * 1.6 };
+            var text = string.IsNullOrEmpty(C.S.SampleText) ? g.Name : C.S.SampleText;
+            bool busy = false;
+            Action draw = () =>
+            {
+                if (vf.CanDraw) { Size ext; path.Data = vf.Draw(text, values, size, Math.Max(120, previewW), out ext); path.Height = ext.Height; path.Width = Math.Max(1, ext.Width); }
+                var inst = vf.InstanceAt(values);
+                state.Text = (inst != null ? inst.Name + "  -  " : "Between named styles  -  ") + string.Join("   ", vf.Axes.Select((a, i) => a.Tag + " " + VarFont.Num(values[i])));
+                foreach (var pb in pills.Children.OfType<System.Windows.Controls.Primitives.ToggleButton>()) pb.IsChecked = inst != null && (string)pb.Tag == inst.Name;
+            };
+            for (int i = 0; i < vf.Axes.Count; i++)
+            {
+                var a = vf.Axes[i]; int k = i;
+                if (a.Hidden) continue;
+                var row = new DockPanel { Margin = new Thickness(0, 2, 0, 2) };
+                var nm = Bits.T(a.Name, 12, "Text", FontWeights.Normal); nm.Width = 96; nm.VerticalAlignment = VerticalAlignment.Center; nm.ToolTip = a.Tag + ": " + VarFont.Num(a.Min) + " to " + VarFont.Num(a.Max) + ", default " + VarFont.Num(a.Default);
+                DockPanel.SetDock(nm, Dock.Left); row.Children.Add(nm);
+                var vt = Bits.T(VarFont.Num(values[k]), 12, "Muted", FontWeights.Normal); vt.Width = 44; vt.TextAlignment = TextAlignment.Right; vt.VerticalAlignment = VerticalAlignment.Center;
+                DockPanel.SetDock(vt, Dock.Right); row.Children.Add(vt); vals[k] = vt;
+                var sl = new Slider { Style = Ui.St("HFader"), Minimum = a.Min, Maximum = a.Max, Value = values[k], Foreground = Accent.FillBrush, VerticalAlignment = VerticalAlignment.Center, ToolTip = a.Name + " (" + a.Tag + ")", IsEnabled = vf.CanDraw,
+                    SmallChange = (a.Max - a.Min) / 100, LargeChange = (a.Max - a.Min) / 10 };
+                sl.ValueChanged += (s, e) => { values[k] = Math.Round(e.NewValue, a.Max - a.Min > 20 ? 0 : 1); vt.Text = VarFont.Num(values[k]); if (!busy) draw(); };
+                row.Children.Add(sl); sls[k] = sl;
+                sliders.Children.Add(row);
+            }
+            Action<double[]> setAll = to =>
+            {
+                busy = true;
+                for (int i = 0; i < to.Length && i < values.Length; i++) { values[i] = to[i]; Slider s; if (sls.TryGetValue(i, out s)) s.Value = to[i]; TextBlock tb; if (vals.TryGetValue(i, out tb)) tb.Text = VarFont.Num(to[i]); }
+                busy = false; draw();
+            };
+            reset.Click += (s, e) => setAll(vf.Defaults());
+            // the named styles (fvar's instances)
+            if (vf.Instances.Count > 0)
+            {
+                var lab = Ui.Label("NAMED STYLES - " + vf.Instances.Count); lab.Margin = new Thickness(0, 14, 0, 0); sliders.Children.Add(lab);
+                foreach (var inst in vf.Instances)
+                {
+                    var it = inst; var pb = Bits.ChipBtn(inst.Name, false, () => setAll(it.Coords)); pb.Tag = inst.Name; pb.Padding = new Thickness(10, 3, 10, 3);
+                    pb.ToolTip = string.Join(", ", vf.Axes.Select((a, i) => a.Tag + " " + VarFont.Num(it.Coords[i])));
+                    pills.Children.Add(pb);
+                }
+                pills.Margin = new Thickness(0, 6, 0, 0); sliders.Children.Add(pills);
+            }
+            if (narrow) { sp.Children.Add(sliders); if (vf.CanDraw) { pv.Margin = new Thickness(0, 12, 0, 0); sp.Children.Add(pv); } }
+            else { grid.Children.Add(sliders); if (vf.CanDraw) { Grid.SetColumn(pv, 2); pv.VerticalAlignment = VerticalAlignment.Top; grid.Children.Add(pv); } sp.Children.Add(grid); }
+            if (!vf.CanDraw) sp.Children.Add(Bits.Wrap("This font's outlines are CFF2 (PostScript): Hallow Fonts lists its axes and named styles but can only draw TrueType outlines between them. The styles above show its named styles.", "Muted"));
+            sp.Children.Add(state);
+            draw();
+            return Bits.Card(sp, new Thickness(16, 12, 16, 14));
+        }
         Border About(FontFace f, FontGroup g)
         {
             var sp = new StackPanel();
@@ -485,12 +568,35 @@ namespace HallowFonts
         }
         UIElement CharMap(FontFace f, double wAll)
         {
-            var chars = C.Characters(f).Where(cp => cp > 0x20 && (cp < 0x7F || cp > 0xA0) && cp != 0xAD && !(cp >= 0xD800 && cp <= 0xDFFF)).ToList();   // no controls / spaces
+            var all = C.Characters(f).Where(cp => cp > 0x20 && (cp < 0x7F || cp > 0xA0) && cp != 0xAD && !(cp >= 0xD800 && cp <= 0xDFFF)).ToList();   // no controls / spaces
             var sp = new StackPanel();
             var hdr = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
-            hdr.Children.Add(Ui.Label("CHARACTERS - " + chars.Count.ToString("N0", CultureInfo.InvariantCulture) + " IN " + (f.Style ?? "").ToUpperInvariant()));
+            var title = Ui.Label(""); title.VerticalAlignment = VerticalAlignment.Center; title.Margin = new Thickness(0);
+            if (all.Count == 0) { title.Text = "CHARACTERS"; hdr.Children.Add(title); sp.Children.Add(hdr); sp.Children.Add(Bits.Muted(f.Bitmap ? "Bitmap fonts have no character map here." : "No characters could be read from this font.")); return Bits.Card(sp, new Thickness(16, 12, 16, 14)); }
+            // 1.2: search the map - the character, its code (U+20AC, 20ac), or words of its name
+            var find = new TextBox { Style = Ui.St("Search"), Text = CharQuery, Width = 240, ToolTip = "Find a character: type it, its code (U+20AC) or its name (euro)" + (CharSearch.NamesAvailable ? "" : " - names aren't available on this PC") };
+            var fg = new Grid { Width = 240, Margin = new Thickness(12, 0, 0, 0) }; fg.Children.Add(find);
+            var mag = Bits.Ic("magnifying-glass", 13, Ui.Res("Muted")); mag.HorizontalAlignment = HorizontalAlignment.Left; mag.Margin = new Thickness(12, 0, 0, 0); mag.IsHitTestVisible = false; fg.Children.Add(mag);
+            var ph = Bits.Muted("Find a character"); ph.Margin = new Thickness(36, 0, 0, 0); ph.IsHitTestVisible = false; ph.FontSize = 13; ph.VerticalAlignment = VerticalAlignment.Center; ph.Visibility = CharQuery.Length == 0 ? Visibility.Visible : Visibility.Collapsed; fg.Children.Add(ph);
+            find.TextChanged += (s, e) => ph.Visibility = find.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+            DockPanel.SetDock(fg, Dock.Right); hdr.Children.Add(fg); hdr.Children.Add(title);
             sp.Children.Add(hdr);
-            if (chars.Count == 0) { sp.Children.Add(Bits.Muted(f.Bitmap ? "Bitmap fonts have no character map here." : "No characters could be read from this font.")); return Bits.Card(sp, new Thickness(16, 12, 16, 14)); }
+            var host = new ContentControl(); sp.Children.Add(host);
+            Action fill = () =>
+            {
+                var chars = CharSearch.Find(all, CharQuery);
+                title.Text = "CHARACTERS - " + (CharQuery.Trim().Length > 0 ? chars.Count.ToString("N0", CultureInfo.InvariantCulture) + " OF " : "") + all.Count.ToString("N0", CultureInfo.InvariantCulture) + " IN " + (f.Style ?? "").ToUpperInvariant();
+                LastCharMatches = chars;
+                if (chars.Count == 0) { host.Content = Bits.Wrap("No character here matches \"" + CharQuery.Trim() + "\". Try the character itself, a code like U+20AC" + (CharSearch.NamesAvailable ? ", or a word of its name." : " (character names aren't available on this PC)."), "Muted"); return; }
+                host.Content = CharGrid(f, chars, wAll);
+            };
+            find.TextChanged += (s, e) => { CharQuery = find.Text; fill(); };
+            fill();
+            return Bits.Card(sp, new Thickness(16, 12, 16, 14));
+        }
+        public List<int> LastCharMatches;   // tests: what the map shows now
+        UIElement CharGrid(FontFace f, List<int> chars, double wAll)
+        {
             const double cell = 46, panelW = 230;
             double gw = wAll - 2 * 16 - 2 - panelW - 16;
             int cols = Math.Max(4, (int)(gw / cell));
@@ -522,7 +628,7 @@ namespace HallowFonts
                     return r;
                 }));
             }
-            var list = Virtual.List(rows); list.Height = Math.Min(Math.Ceiling(rows.Count * cell) + 4, 7 * cell + 4);
+            var list = Virtual.List(rows); list.Height = Math.Min(Math.Ceiling(rows.Count * cell) + 4, 7 * cell + 4); list.VerticalAlignment = VerticalAlignment.Top;   // 1.2: a short (searched) map sits at the top
             var g = new Grid();
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(16) });
@@ -530,8 +636,7 @@ namespace HallowFonts
             g.Children.Add(list);
             charPanel = new Border { Background = Ui.Res("Bg"), CornerRadius = new CornerRadius(10), Padding = new Thickness(14), VerticalAlignment = VerticalAlignment.Top, Child = CharPanel(f, SelectedChar) };
             Grid.SetColumn(charPanel, 2); g.Children.Add(charPanel);
-            sp.Children.Add(g);
-            return Bits.Card(sp, new Thickness(16, 12, 16, 14));
+            return g;
         }
         UIElement CharPanel(FontFace f, int cp)
         {
@@ -540,6 +645,8 @@ namespace HallowFonts
             FaceFonts.Apply(big, f);
             sp.Children.Add(new Border { Child = big, Height = 124, ClipToBounds = true });
             var code = Bits.T(Bits.CharName(cp), 15, "Text", FontWeights.SemiBold); code.HorizontalAlignment = HorizontalAlignment.Center; sp.Children.Add(code);
+            var cn = CharSearch.Name(cp);   // 1.2: Windows' name for it, when there is one
+            if (cn != null) { var nt = Bits.Muted(cn); nt.HorizontalAlignment = HorizontalAlignment.Center; nt.TextAlignment = TextAlignment.Center; nt.TextWrapping = TextWrapping.Wrap; nt.Margin = new Thickness(0, 2, 0, 0); sp.Children.Add(nt); }
             var dec = Bits.Muted("Decimal " + cp + (cp < 0x10000 ? "  -  Alt+" + cp : "")); dec.HorizontalAlignment = HorizontalAlignment.Center; dec.Margin = new Thickness(0, 2, 0, 10); sp.Children.Add(dec);
             var copy = Bits.Accent("Copy character", "Copy it to the clipboard", () => { try { Clipboard.SetText(Bits.CharText(cp)); C.Say(Bits.CharName(cp) + " copied."); } catch { } });
             copy.HorizontalAlignment = HorizontalAlignment.Stretch; sp.Children.Add(copy);

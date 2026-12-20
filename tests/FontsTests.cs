@@ -15,7 +15,7 @@ using System.Windows.Threading;
 
 namespace HallowFonts.Tests
 {
-    public static class Run
+    public static partial class Run
     {
         static int pass, fail;
         static void Ok(bool c, string name) { if (c) { pass++; Console.WriteLine("ok   " + name); } else { fail++; Console.WriteLine("FAIL " + name); } }
@@ -60,6 +60,7 @@ namespace HallowFonts.Tests
                 UiAndFilters();
                 PipeAndStatus();
                 Tests12.All(Ok, Inputs, NewStore);   // tests\FontsTests12.cs (1.2: variable axes, character search, WOFF, update text)
+                CloseQuits();   // tests\QuitTests.cs (1.2.1: closing the window no longer crashes) - last: quitting stops the app's pipe
             }
             catch (Exception e) { fail++; Console.WriteLine("FAIL exception: " + e); }
             Family.Stopping = true;

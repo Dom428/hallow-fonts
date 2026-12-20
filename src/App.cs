@@ -24,14 +24,14 @@ using System.Windows.Threading;
 [assembly: AssemblyProduct("Hallow Fonts")]
 [assembly: AssemblyCompany("Hallow")]
 [assembly: AssemblyDescription("A better font manager: live previews, compare, install per user, duplicates")]
-[assembly: AssemblyVersion("1.2.0.0")]
-[assembly: AssemblyFileVersion("1.2.0.0")]
+[assembly: AssemblyVersion("1.2.1.0")]
+[assembly: AssemblyFileVersion("1.2.1.0")]
 
 namespace HallowFonts
 {
     public static class Program
     {
-        public const string Version = "1.2";
+        public const string Version = "1.2.1";
         [STAThread]
         public static int Main(string[] args)
         {
@@ -332,13 +332,14 @@ namespace HallowFonts
             statusSoon.Stop(); statusSoon.Start();
         }
         public void WriteStatusNow() { Family.WriteStatus(StatusJson()); }
+        public Action ShutdownApp; public bool Exiting { get { return exiting; } }   // 1.2.1: tests (closing the window without ending the test run)
         public void Quit()
         {
             if (exiting) return; exiting = true;
             try { Family.WriteStatus(StatusJson()); } catch { }
             Family.Stopping = true;
             if (Win != null) { Win.ClosingForQuit = true; Win.Close(); }
-            Application.Current.Shutdown();
+            if (ShutdownApp != null) ShutdownApp(); else Application.Current.Shutdown();
         }
 
         // ================================================================ updates

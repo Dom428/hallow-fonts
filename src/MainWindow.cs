@@ -40,7 +40,7 @@ namespace HallowFonts
             {
                 if (ClosingForQuit) return;
                 if (C.Busy && MessageBox.Show(this, "A font install or removal is still running. Close anyway?", "Hallow Fonts", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) { e.Cancel = true; return; }
-                e.Cancel = true; C.Quit();
+                e.Cancel = true; Dispatcher.BeginInvoke(new Action(C.Quit));   // 1.2.1: after Closing is over - Quit closes this window itself, which WPF refuses while it is closing (the crash on quit)
             };
             KeyDown += (s, e) =>
             {

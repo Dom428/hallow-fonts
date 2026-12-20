@@ -1,5 +1,8 @@
-﻿Hallow Fonts 1.2 - a better font manager for Windows 11
+Hallow Fonts 1.2.1 - a better font manager for Windows 11
 =======================================================
+
+WHAT'S NEW IN 1.2.1
+- Fixed: closing the window could make the app crash and leave a crash report instead of quitting.
 
 What's new in 1.2: sliders for a variable font's axes (weight, width, slant, optical size ...) on its page, with a live preview
 and its named styles; search in the character map (type the character, its code like U+20AC, or its name); .woff web fonts can

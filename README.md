@@ -2,6 +2,10 @@
 
 A better font manager for Windows 11, and part of the Hallow family. It lists every installed font as families with their styles, in a fast grid of live previews. You can compare fonts, install them just for you with no admin, and clean out duplicates.
 
+## What's new in 1.2.1
+
+- **Fixed: a crash on quit.** Closing the window called Quit while WPF was still closing it, and Quit closed the window again ("Cannot ... Close ... while a Window is closing"). Quit now runs right after the close; a test closes the window the way the X does.
+
 ## What's new in 1.2
 
 - **Variable fonts: axis sliders.** A variable family's page has a **Variable axes** card: a slider for every axis in the font's

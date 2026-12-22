@@ -29,5 +29,5 @@
 - **More duplicate checks:** fonts with the same PostScript name but different family names, and checksum-identical files under different names.
 - **More metadata:** WOFF2 (needs a Brotli decoder - only if one can be written small and safe, since no libraries are added); the `STAT` table for better style names; `meta` / `OS/2` code page ranges; a licence summary for open licences (OFL, Apache).
 - **Restore:** keep a small history of what Hallow Fonts installed or removed, so an uninstall can be undone from the Recycle Bin in one click.
-- **Hallow integration:** Hub tile counts; the Files right-click "Install font" / "Preview in Hallow Fonts"; Setup's optional app list. See the README.
+- **Hallow integration:** ~~Hub tile counts~~ (done, Hub has a Fonts card); still open: the Files right-click "Install font" / "Preview in Hallow Fonts"; Setup's optional app list. See the README.
 - **Printing:** a specimen sheet for a family, as a PDF.

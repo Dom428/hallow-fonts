@@ -4,7 +4,9 @@
 #                        grouping, classification heuristics, scripts, install / uninstall plans on a FAKE store (paths, registry values,
 #                        Windows' core fonts refused, the admin step only when confirmed and re-checked by the helper), duplicates with
 #                        keep-newest, collections persistence, export, pipe / status (counts only, no paths); 1.2: variable
-#                        outlines (a made-up variable font + a Bahnschrift copy), axis sliders, character search, WOFF. Nothing real is installed,
+#                        outlines (a made-up variable font + a Bahnschrift copy), axis sliders, character search, WOFF; 1.3: Preview (a folder of
+#                        font copies - nothing installed or registered, files not held open), ticks, drop-to-preview, the specimen PDF written to
+#                        the temp folder and read back (nothing is printed). Nothing real is installed,
 #                        removed or registered; no WM_FONTCHANGE is sent - every write goes to a fake store in %TEMP%.
 param([switch]$Tests)
 $ErrorActionPreference = 'Stop'

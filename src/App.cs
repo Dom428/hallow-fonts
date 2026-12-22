@@ -24,14 +24,14 @@ using System.Windows.Threading;
 [assembly: AssemblyProduct("Hallow Fonts")]
 [assembly: AssemblyCompany("Hallow")]
 [assembly: AssemblyDescription("A better font manager: live previews, compare, install per user, duplicates")]
-[assembly: AssemblyVersion("1.2.1.0")]
-[assembly: AssemblyFileVersion("1.2.1.0")]
+[assembly: AssemblyVersion("1.3.0.0")]
+[assembly: AssemblyFileVersion("1.3.0.0")]
 
 namespace HallowFonts
 {
     public static class Program
     {
-        public const string Version = "1.2.1";
+        public const string Version = "1.3";
         [STAThread]
         public static int Main(string[] args)
         {
@@ -154,6 +154,7 @@ namespace HallowFonts
             Win = new MainWindow(this); Win.Show();
             var look = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) }; look.Tick += (s, e) => ApplyLook(false); look.Start();
             ShowCrashNotice();
+            new Thread(() => LooseFonts.CleanCache()) { IsBackground = true, Name = "preview cache" }.Start();   // 1.3: last session's private preview copies
             Reload(() => { if (files != null && files.Count > 0) OpenInstall(files); });
             DateTime lastCheck;
             if (!Paths.TestMode && (!DateTime.TryParse(S.LastUpdateCheck, out lastCheck) || (DateTime.Now - lastCheck).TotalHours > 20)) CheckForUpdate(false);
@@ -175,7 +176,7 @@ namespace HallowFonts
                 ui.BeginInvoke(new Action(() =>
                 {
                     Loading = false;
-                    if (r != null) { Cat = r; Dups = Duplicates.Find(r.Faces); LastLoad = DateTime.Now; lock (chars) chars.Clear(); }
+                    if (r != null) { Cat = r; Dups = Duplicates.Find(r.Faces); LastLoad = DateTime.Now; lock (chars) chars.Clear(); if (Loose.Files.Count > 0) PlanLoose(); }
                     if (err != null) Message = "Reading the fonts didn't finish: " + Crash.NoPaths(err);
                     Compare.RemoveAll(n => Find(n) == null);
                     Fire();
@@ -183,7 +184,7 @@ namespace HallowFonts
                 }));
             }) { IsBackground = true, Name = "read fonts" }.Start();
         }
-        public void LoadNow() { Cat = Catalog.Load(Store); Dups = Duplicates.Find(Cat.Faces); LastLoad = DateTime.Now; lock (chars) chars.Clear(); }
+        public void LoadNow() { Cat = Catalog.Load(Store); Dups = Duplicates.Find(Cat.Faces); LastLoad = DateTime.Now; lock (chars) chars.Clear(); if (Loose.Files.Count > 0) PlanLoose(); }
         public FontGroup Find(string family) { return Cat.Families.FirstOrDefault(g => string.Equals(Catalog.Norm(g.Name), Catalog.Norm(family), StringComparison.Ordinal)); }
         public List<int> Characters(FontFace f)
         {
@@ -217,6 +218,49 @@ namespace HallowFonts
             d.ShowDialog();
         }
         public FontPlan PlanInstall(IEnumerable<string> files) { return Planner.Install(Store, Cat, files); }
+
+        // ================================================================ 1.3: fonts that aren't installed (Preview) - nothing is installed here
+        public LooseSet Loose = new LooseSet();
+        public void PreviewFolder(string folder)
+        {
+            int skipped; var files = LooseFonts.Scan(folder, out skipped);
+            SetLoose(files, folder, skipped);
+        }
+        // dropped files / folders (drop-to-preview), or files picked with "Add files..." (added to what's shown)
+        public void PreviewFiles(IEnumerable<string> paths, bool add)
+        {
+            int skipped; var files = LooseFonts.Expand(paths, out skipped);
+            if (add && Loose.Files.Count > 0) { files = Loose.Files.Concat(files).Distinct(StringComparer.OrdinalIgnoreCase).Take(LooseFonts.MaxFiles).ToList(); SetLoose(files, Loose.Folder, Loose.Skipped + skipped); }
+            else SetLoose(files, null, skipped);
+        }
+        void SetLoose(List<string> files, string folder, int skipped)
+        {
+            var keep = Loose.Ticked.ToList();
+            Loose = new LooseSet { Folder = folder, Files = files, Skipped = skipped };
+            foreach (var t in keep) if (files.Contains(t, StringComparer.OrdinalIgnoreCase)) Loose.Ticked.Add(t);
+            PlanLoose();
+            if (Win != null) Win.Go("preview");
+        }
+        public void ClearLoose() { Loose = new LooseSet(); Fire(); }
+        // what each file is (read only), on a background thread except in --snap / tests; worked out again after the catalogue changes
+        public void PlanLoose()
+        {
+            var set = Loose; var cat = Cat; var store = Store;
+            if (set.Files.Count == 0) { set.Plan = new FontPlan(); set.PlannedWith = cat; return; }
+            if (SnapMode || Headless) { set.Plan = LooseFonts.Verdicts(store, cat, set.Files); set.PlannedWith = cat; LooseFonts.Prune(set); Fire(); return; }
+            set.Reading = true; Fire();
+            new Thread(() =>
+            {
+                FontPlan p = null; try { p = LooseFonts.Verdicts(store, cat, set.Files); } catch (Exception e) { Crash.Write(e, "preview"); }
+                ui.BeginInvoke(new Action(() => { set.Reading = false; set.Plan = p ?? new FontPlan(); set.PlannedWith = cat; LooseFonts.Prune(set); Fire(); }));
+            }) { IsBackground = true, Name = "preview fonts" }.Start();
+        }
+        // "Install ticked": the usual install dialog for them (it shows the steps; nothing happens until "Install for me")
+        public void InstallTicked()
+        {
+            var files = LooseFonts.ToInstall(Loose);
+            if (files.Count > 0) OpenInstall(files);
+        }
         // runs a plan in the background; done(problem or null). adminConfirmed = the user clicked "Remove with admin..."
         public void Run(FontPlan plan, bool adminConfirmed, Action<string> done)
         {
@@ -282,7 +326,7 @@ namespace HallowFonts
             if (cmd == "quit") { if (Busy) return "error busy"; new Timer(_ => ui.BeginInvoke(new Action(Quit)), null, 300, Timeout.Infinite); return "ok"; }
             return "error unknown command";
         }
-        static readonly string[] Pages = { "fonts", "favourites", "recent", "duplicates", "compare", "settings" };
+        static readonly string[] Pages = { "fonts", "favourites", "recent", "duplicates", "compare", "preview", "settings" };
         // a page, or a font file (the install dialog opens a moment later, so the pipe answers at once)
         public string Open(string arg)
         {
@@ -306,7 +350,7 @@ namespace HallowFonts
         {
             switch (id)
             {
-                case "fonts": case "favourites": case "recent": case "duplicates": case "compare": case "settings": return Open(id);
+                case "fonts": case "favourites": case "recent": case "duplicates": case "compare": case "preview": case "settings": return Open(id);
                 case "rescan": Reload(null); return null;
             }
             return "unknown item";
@@ -320,7 +364,7 @@ namespace HallowFonts
                 { "systemFiles", Cat.SystemFiles }, { "userFiles", Cat.UserFiles }, { "bitmapFiles", Cat.BitmapFiles },
                 { "variableFamilies", fams.Count(g => g.Variable) }, { "recentlyInstalled", fams.Count(g => Catalog.Recent(g, Fmt.Now)) },
                 { "duplicateGroups", Dups.Count }, { "favourites", Coll.Favourites.Count }, { "collections", Coll.Collections.Count }, { "comparing", Compare.Count },
-                { "installedThisSession", Installs }, { "uninstalledThisSession", Uninstalls },
+                { "installedThisSession", Installs }, { "uninstalledThisSession", Uninstalls }, { "previewing", Loose.Files.Count },
                 { "loading", Loading }, { "busy", Busy },
                 { "look", Look.IsLight ? "light" : "dark" }, { "lastCrash", Crash.Last().HasValue ? Family.Time(Crash.Last().Value) : null } });
         }

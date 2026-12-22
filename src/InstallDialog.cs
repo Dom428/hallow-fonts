@@ -94,6 +94,7 @@ namespace HallowFonts
             DockPanel.SetDock(chip, Dock.Right); g.Children.Add(chip);
             var sp = new StackPanel();
             var face = v.Faces.FirstOrDefault();
+            LooseFonts.Register(v.Source);   // 1.3: a file that is not installed is drawn from a private copy (the original is not held open)
             if (face != null)
             {
                 var pv = FaceFonts.Preview(face, face.Family + " - " + (string.IsNullOrEmpty(C.S.SampleText) ? "Aa Bb Cc 123" : C.S.SampleText), 24, false);

@@ -2,6 +2,32 @@
 
 A better font manager for Windows 11, and part of the Hallow family. It lists every installed font as families with their styles, in a fast grid of live previews. You can compare fonts, install them just for you with no admin, and clean out duplicates.
 
+## What's new in 1.3
+
+- **Preview fonts that aren't installed.** A new **Preview** tab: **Preview a folder...** lists every `.ttf`, `.otf`, `.ttc`,
+  `.otc` and `.woff` file in a folder and its sub-folders (hidden folders and links are skipped, up to 2,000 files), each in its own
+  font with your sample text and size, and says what it is: **Not installed**, **Newer than yours**, **Installed**, **Repeated**, or
+  **Can't read** with the reason (a damaged file, a `.woff2`). **Add files...** adds more. Tick the ones you want and
+  **Install N ticked...** opens the usual install dialog for just those - the same per-user steps, shown first, nothing until
+  **Install for me**. The list updates after an install.
+- **Drop to preview.** Fonts or folders dropped on the Preview page are previewed, never installed. Switch on **Drop to preview**
+  (a pill on the Preview page, or Settings > Installing and removing) and drops anywhere in Hallow Fonts go to Preview instead of the
+  install dialog.
+- **Previewing never installs or registers a font.** No copy into a Fonts folder, no registry value, no `AddFontResource`, no
+  `WM_FONTCHANGE`. The files are only read: their tables by Hallow Fonts' own reader (opened, read, closed), and their glyphs by WPF
+  from a **private copy** in `%LOCALAPPDATA%\HallowFonts\preview-cache` (WPF keeps a font file it has drawn open until the app quits,
+  so drawing from a copy leaves the original free to move, rename or delete while it's previewed). The cache is emptied the next time
+  Hallow Fonts starts. The install dialog's previews of files you open or drop use the same copies now.
+- **Specimen sheet as a PDF.** **Specimen PDF...** on a family's page saves a specimen: the name and details, the sample text big,
+  letters and figures, a size waterfall (8-72 pt), running text at 9, 11 and 14 pt, every style, a variable font's named styles
+  (drawn from its outlines), and its characters (the first 1,200). A4, or US Letter where Windows' region isn't metric.
+  **How:** .NET Framework 4.8 has no PDF writer and Hallow Fonts adds no libraries, so the pages are laid out with WPF, rendered at
+  150 dpi, and Hallow Fonts writes a small PDF 1.4 itself with one Flate-compressed image per page (`Specimen.cs`). No font is
+  embedded, so the text isn't selectable, but the file opens and prints in any PDF viewer. This was picked over printing through
+  `PrintDialog` because it needs no printer driver, works the same on every PC and can be checked by the tests; to get paper, print
+  the PDF. Hallow Fonts itself has no printing code.
+- `--cmd open preview` opens the Preview tab; `status.json` adds `previewing` (how many files, never their names).
+
 ## What's new in 1.2.1
 
 - **Fixed: a crash on quit.** Closing the window called Quit while WPF was still closing it, and Quit closed the window again ("Cannot ... Close ... while a Window is closing"). Quit now runs right after the close; a test closes the window the way the X does.
@@ -56,6 +82,8 @@ A better font manager for Windows 11, and part of the Hallow family. It lists ev
 - **Duplicates.** Finds the same family and style in more than one file and keeps the newest version. When versions are equal, the system copy is kept and the per-user copy is the extra. **Remove older copies** removes your own older copies without admin. Older system copies need the admin step, and Windows' own fonts are always kept.
 - **Favourites and collections.** Star a family, or put it in named collections. Collections are opened, renamed or deleted from the Collections menu in the top bar. They're saved in `%APPDATA%\HallowFonts\collections.json`.
 - **Export a family:** copies its font files to `<folder>\<Family>`.
+- **Preview fonts that aren't installed** (1.3): a folder or dropped files, each in its own font, with what it is; install only the ones you tick (the same install dialog). Previewing installs and registers nothing, and draws from private copies so the files stay free.
+- **Specimen PDF** (1.3): a printable specimen sheet of a family, written by Hallow Fonts' own small PDF writer (an image per page; nothing is sent to a printer).
 
 Fonts are read by Hallow Fonts' own small OpenType reader (`OpenType.cs`, read only). It reads the name, OS/2, head, post, fvar and maxp tables, and `cmap` on demand. Previews and characters are drawn by WPF (DirectWrite underneath) straight from each font **file**. That's why per-user fonts, fonts that aren't installed yet, and every face of a `.ttc` all preview the same way. A variable font that WPF only knows by its named-instance family (for example "Segoe UI Variable Text") is found through `GlyphTypeface`.
 
@@ -65,14 +93,14 @@ Fonts are read by Hallow Fonts' own small OpenType reader (`OpenType.cs`, read o
 |---|---|
 | Window | A normal window, no tray icon. A second start brings the first window up, and font files given on its command line open the install dialog in the running copy. |
 | Pipe | `HallowFamily.Fonts.<user>`, open only to this Windows user and never over the network. Replies are one line of JSON. |
-| `--cmd <line>` | `ping` · `status` (counts only) · `open [fonts\|favourites\|recent\|duplicates\|compare\|settings]` · `open <file.ttf\|.otf\|.ttc>` (the install dialog; nothing is installed until you click) · `menu` / `invoke <id>` (Hub's menu: fonts, favourites, duplicates, rescan, settings) · `quit` (refused with `error busy` while an install or removal runs). Exit code 0 = ok, 1 = error, 2 = not running. |
-| `status.json` | `%APPDATA%\HallowFonts\status.json` holds **counts only**: families, styles, files, systemFiles, userFiles, bitmapFiles, variableFamilies, recentlyInstalled, duplicateGroups, favourites, collections, comparing, installedThisSession, uninstalledThisSession, loading, busy, look and lastCrash. It never contains a font name, file name or path. |
+| `--cmd <line>` | `ping` · `status` (counts only) · `open [fonts\|favourites\|recent\|duplicates\|compare\|preview\|settings]` · `open <file.ttf\|.otf\|.ttc>` (the install dialog; nothing is installed until you click) · `menu` / `invoke <id>` (Hub's menu: fonts, favourites, duplicates, rescan, settings) · `quit` (refused with `error busy` while an install or removal runs). Exit code 0 = ok, 1 = error, 2 = not running. |
+| `status.json` | `%APPDATA%\HallowFonts\status.json` holds **counts only**: families, styles, files, systemFiles, userFiles, bitmapFiles, variableFamilies, recentlyInstalled, duplicateGroups, favourites, collections, comparing, installedThisSession, uninstalledThisSession, previewing, loading, busy, look and lastCrash. It never contains a font name, file name or path. |
 | Look | `%APPDATA%\Hallow\theme.json` gives light, dark or system mode plus the accent. The app's own setting (Follow Hallow / Dark / Light) wins. Fonts' own accent is periwinkle `#B8A6FF`. The title bar follows the look. |
 | Crash reports | `%APPDATA%\HallowFonts\crashes\` keeps the newest 20. Paths are scrubbed from messages, and nothing is sent anywhere. |
 | Updates | From GitHub releases of `Dom428/hallow-fonts`. The app asks first and checks the zip's SHA-256 against GitHub's digest. |
 | DPI | `src\app.manifest` makes the app per-monitor DPI aware v2. It runs as the user (`asInvoker`); only the admin helper asks for admin, and only when you click. |
 | Icons | Font Awesome Free 7.3.1 path data, copied from sibling Hallow apps by `tools\gen-icons.ps1` (nothing is downloaded). The app icon comes from `tools\make-icon.ps1`. |
-| `--snap <folder>` | PNGs of every page in dark and light, at 1240 and 940 px wide, plus the install dialog (new, steps, done) and both confirm boxes. It uses a fake registry that lists some of `C:\Windows\Fonts` (read only) and per-user copies in a temp folder that is removed afterwards. No settings are saved, no pipe is opened and nothing is shown. |
+| `--snap <folder>` | PNGs of every page in dark and light, at 1240 and 940 px wide, plus the install dialog (new, steps, done), both confirm boxes, the Preview page (a made-up folder of font copies, dropped files, empty) and the specimen pages of Georgia and Bahnschrift (PNGs and the PDFs). It uses a fake registry that lists some of `C:\Windows\Fonts` (read only) and per-user copies in a temp folder that is removed afterwards. No settings are saved, no pipe is opened and nothing is shown. |
 | `--probe` | Read-only counts of this PC's fonts, for developers. Its store refuses every write. |
 | Test mode | When `HALLOW_FONTS_TESTDIR` is set, everything goes into that folder, and the app uses a **fake** font store there (`<dir>\store`). No real font is installed or removed, no real Fonts key is written, no `WM_FONTCHANGE` is sent, and the pipe gets a name of its own. |
 
@@ -105,6 +133,7 @@ The tests read a handful of fonts from `C:\Windows\Fonts`, **copied** read-only 
 - collections persistence and export;
 - the window's pages and filters, built headless;
 - the pipe and `status.json` (no names, no paths).
+- 1.3: Preview - scanning a folder and drops, the verdicts, previews drawn from private copies while the originals open exclusively and can be renamed, nothing installed or registered (the fake store's log, registry file and per-user folder compared before and after), ticks, drop-to-preview, Install ticked through the usual plan, the cache clean-up; the specimen - pagination, paper size, the PDF writer read back (xref offsets, page count, each image unpacked to its pixels), a Georgia specimen saved as a PDF in the test folder. Nothing is printed.
 
 The test folder is removed file by file at the end.
 

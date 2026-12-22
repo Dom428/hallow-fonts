@@ -48,8 +48,12 @@ namespace HallowFonts
                 else if (e.Key == Key.F && Keyboard.Modifiers == ModifierKeys.Control) { if (searchBox == null) Go("fonts"); if (searchBox != null) searchBox.Focus(); }
                 else if (e.Key == Key.Escape && Page == "detail") Go(detailBack);
             };
-            DragOver += (s, e) => { e.Effects = FontFiles(e.Data).Count > 0 ? DragDropEffects.Copy : DragDropEffects.None; e.Handled = true; };
-            Drop += (s, e) => { var f = FontFiles(e.Data); if (f.Count > 0) C.OpenInstall(f); };
+            DragOver += (s, e) => { e.Effects = (DropPreviews ? DroppedPaths(e.Data).Count : FontFiles(e.Data).Count) > 0 ? DragDropEffects.Copy : DragDropEffects.None; e.Handled = true; };
+            Drop += (s, e) =>
+            {
+                if (DropPreviews) { var p = DroppedPaths(e.Data); if (p.Count > 0) C.PreviewFiles(p, Page == "preview"); return; }   // 1.3: drop-to-preview installs nothing
+                var f = FontFiles(e.Data); if (f.Count > 0) C.OpenInstall(f);
+            };
             SizeChanged += (s, e) => { if (grid != null && Cols() != gridCols) RefreshGrid(); else if (Page == "detail" || Page == "compare") Rebuild(); };
         }
         public static List<string> FontFiles(IDataObject d)
@@ -58,6 +62,17 @@ namespace HallowFonts
             {
                 var f = d.GetData(DataFormats.FileDrop) as string[];
                 return f == null ? new List<string>() : f.Where(OpenType.IsInstallable).ToList();
+            }
+            catch { return new List<string>(); }
+        }
+        // 1.3: drops preview (install nothing) on the Preview page, and everywhere when "drop to preview" is on
+        public bool DropPreviews { get { return Page == "preview" || C.S.DropToPreview; } }
+        public static List<string> DroppedPaths(IDataObject d)
+        {
+            try
+            {
+                var f = d.GetData(DataFormats.FileDrop) as string[];
+                return f == null ? new List<string>() : f.Where(p => Directory.Exists(p) || OpenType.IsInstallable(p)).ToList();
             }
             catch { return new List<string>(); }
         }
@@ -88,6 +103,7 @@ namespace HallowFonts
                 case "detail": body = Detail != null ? DetailPage() : FontsPage(); break;
                 case "compare": body = ComparePage(); break;
                 case "duplicates": body = DuplicatesPage(); break;
+                case "preview": body = PreviewPage(); break;
                 case "settings": body = SettingsPage(); break;
                 default: body = FontsPage(); break;
             }
@@ -123,6 +139,7 @@ namespace HallowFonts
             tabs.Children.Add(NavItem("recent", "Recent", vis.Count(f => Catalog.Recent(f, Fmt.Now)).ToString()));
             tabs.Children.Add(NavItem("duplicates", "Duplicates", C.Dups.Count.ToString()));
             tabs.Children.Add(NavItem("compare", "Compare", C.Compare.Count + "/4"));
+            tabs.Children.Add(NavItem("preview", "Preview", C.Loose.Files.Count > 0 ? C.Loose.Files.Count.ToString("N0", CultureInfo.InvariantCulture) : null));   // 1.3
             tabs.Children.Add(CollectionsTab());
             Grid.SetColumn(tabs, 1); g.Children.Add(tabs);
             var gear = new ToggleButton { Content = "Settings", Tag = "icon", Style = Ui.St("Ghost"), Padding = new Thickness(9, 8, 9, 8), ToolTip = "Settings", IsChecked = Page == "settings", Margin = new Thickness(0, 0, 14, 0), VerticalAlignment = VerticalAlignment.Center };
@@ -232,7 +249,7 @@ namespace HallowFonts
                 case "collection": title = CollectionName ?? "Collection"; break;
             }
             var fams = C.Visible;
-            if (Page == "fonts") sub = Fmt.Count(fams.Count, "family") + " - " + Fmt.Count(fams.Sum(g => g.Faces.Count), "style") + ". Drop .ttf / .otf / .ttc files here to install them.";
+            if (Page == "fonts") sub = Fmt.Count(fams.Count, "family") + " - " + Fmt.Count(fams.Sum(g => g.Faces.Count), "style") + (C.S.DropToPreview ? ". Drop font files or a folder here to preview them (nothing is installed)." : ". Drop .ttf / .otf / .ttc files here to install them.");
             else if (Page == "favourites") sub = "Families you starred.";
             else if (Page == "recent") sub = "Installed in the last 30 days, newest first.";
             else sub = "Your collection. Add fonts from a font's page (Add to collection).";
@@ -278,7 +295,7 @@ namespace HallowFonts
         TextBox SampleBox()
         {
             var t = new TextBox { Style = Ui.St("Field"), Text = C.S.SampleText, ToolTip = "Your sample text - every preview shows it", Height = 34 };
-            t.TextChanged += (s, e) => { C.S.SampleText = t.Text; SaveSoon(); gridSoon.Stop(); gridSoon.Start(); if (Page == "compare" || Page == "detail") { compareSoon.Stop(); compareSoon.Start(); } };
+            t.TextChanged += (s, e) => { C.S.SampleText = t.Text; SaveSoon(); gridSoon.Stop(); gridSoon.Start(); if (Page == "compare" || Page == "detail" || Page == "preview") { compareSoon.Stop(); compareSoon.Start(); } };
             return t;
         }
         DispatcherTimer compareSoonT;
@@ -305,7 +322,7 @@ namespace HallowFonts
             {
                 C.S.PreviewSize = Math.Round(sl.Value); lbl.Text = C.S.PreviewSize + " px"; SaveSoon();
                 if (grid != null) { gridSoon.Stop(); gridSoon.Start(); }
-                else if (Page == "compare") { compareSoon.Stop(); compareSoon.Start(); }
+                else if (Page == "compare" || Page == "preview") { compareSoon.Stop(); compareSoon.Start(); }
             };
             sp.Children.Add(sl); sp.Children.Add(lbl);
             return sp;
@@ -412,10 +429,12 @@ namespace HallowFonts
             var cmpB = Ui.Ghost("Compare", C.InCompare(g.Name) ? "In compare - click to take it out" : "Add to compare (up to 4)", () => { var err = C.ToggleCompare(g.Name); if (err != null) C.Say(err); else Rebuild(); });
             if (C.InCompare(g.Name)) cmpB.Foreground = Accent.Brush;
             var expB = Ui.Ghost("Export family...", "Copy this family's font files to a folder", () => ExportFamily(g));
+            var specB = Ui.Ghost("Specimen PDF...", "Save a specimen sheet of this family as a PDF (print it from any PDF viewer)", () => SaveSpecimen(g));   // 1.3
+            specB.IsEnabled = !g.Bitmap;
             var core = g.Faces.All(Protected.IsCore);
             var unB = Ui.Ghost("Uninstall...", core ? "One of Windows' own fonts - Hallow Fonts never removes it" : g.HasSystem ? "System font: removing it needs the admin step" : "Remove this family (files go to the Recycle Bin)", () => UninstallFamily(g));
             unB.IsEnabled = !core && !g.Bitmap;
-            foreach (var b in new[] { favB, colB, cmpB, expB, unB }) { b.Margin = new Thickness(0, 0, 8, 6); acts.Children.Add(b); }
+            foreach (var b in new[] { favB, colB, cmpB, expB, specB, unB }) { b.Margin = new Thickness(0, 0, 8, 6); acts.Children.Add(b); }
             var titles = new StackPanel();
             titles.Children.Add(new TextBlock { Text = g.Name, FontSize = 22, FontWeight = FontWeights.SemiBold, Foreground = Ui.Res("Text"), TextTrimming = TextTrimming.CharacterEllipsis });
             var chips = new WrapPanel { Margin = new Thickness(0, 4, 0, 0) };
@@ -773,6 +792,152 @@ namespace HallowFonts
             return card;
         }
 
+        // ================================================================ 1.3: Preview - fonts that aren't installed
+        // A folder (or dropped files) listed with a preview of each, read straight from the files; nothing is installed or registered.
+        // Tick the ones you want and "Install ... ticked" opens the usual install dialog for them.
+        public Button PreviewInstallButton;   // tests / snaps look at it
+        UIElement PreviewPage()
+        {
+            var set = C.Loose;
+            var dock = new DockPanel { Margin = new Thickness(24, 18, 24, 0) };
+            var pick = Ui.Ghost("Preview a folder...", "Pick a folder of font files to preview (nothing is installed)", PickPreviewFolder);
+            var addF = Ui.Ghost("Add files...", "Pick font files to preview (nothing is installed)", PickPreviewFiles);
+            var clear = set.Files.Count > 0 ? Ui.Ghost("Clear", "Stop previewing these files", () => { C.ClearLoose(); Rebuild(); }) : null;
+            var install = Bits.Accent("Install", null, () => C.InstallTicked());
+            PreviewInstallButton = install; UpdatePreviewInstall();
+            var sub = "Fonts that aren't installed, drawn straight from their files. Previewing installs nothing - tick the ones you want, then Install (just for you, no admin).";
+            var head = Bits.Header("Preview fonts", sub, pick, addF, clear, install); DockPanel.SetDock(head, Dock.Top); dock.Children.Add(head);
+            // sample text | size
+            var bar = new Grid { Margin = new Thickness(0, 0, 0, 10) };
+            bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            bar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            var sample = SampleBox(); focusSample = sample; bar.Children.Add(sample);
+            var size = SizeSlider(); size.Margin = new Thickness(14, 0, 0, 0); Grid.SetColumn(size, 1); bar.Children.Add(size);
+            DockPanel.SetDock(bar, Dock.Top); dock.Children.Add(bar);
+            // where, what, ticks, drop mode
+            var info = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
+            var dropPill = Bits.ChipBtn("Drop to preview", C.S.DropToPreview, () => { C.S.DropToPreview = !C.S.DropToPreview; C.S.Save(); Rebuild(); });
+            dropPill.ToolTip = C.S.DropToPreview ? "On: fonts dropped anywhere in Hallow Fonts are previewed here, never installed" : "Off: fonts dropped here are previewed; dropped on other pages they open the install dialog";
+            dropPill.Margin = new Thickness(6, 0, 0, 0); DockPanel.SetDock(dropPill, Dock.Right); info.Children.Add(dropPill);
+            var installable = set.Verdicts.Where(v => v.WillInstall).ToList();
+            if (installable.Count > 0)
+            {
+                bool all = installable.All(v => set.Ticked.Contains(v.Source));
+                var tickAll = Ui.Ghost(all ? "Untick all" : "Tick all not installed", all ? "Untick every font" : "Tick every font that isn't installed yet (or is newer than yours)", () =>
+                {
+                    if (all) set.Ticked.Clear(); else foreach (var v in installable) set.Ticked.Add(v.Source);
+                    Rebuild();
+                });
+                tickAll.Padding = new Thickness(10, 4, 10, 4); DockPanel.SetDock(tickAll, Dock.Right); info.Children.Add(tickAll);
+            }
+            var where = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            if (set.Folder != null) { var ft = Bits.T(set.Folder, 12, "Text", FontWeights.SemiBold); ft.ToolTip = set.Folder; where.Children.Add(ft); }
+            else if (set.Files.Count > 0) where.Children.Add(Bits.T("Dropped and picked files", 12, "Text", FontWeights.SemiBold));
+            if (set.Files.Count > 0) { var sm = Bits.Muted(set.Reading || set.Plan == null ? "Reading " + Fmt.Count(set.Files.Count, "file") + "..." : LooseFonts.Summary(set)); sm.TextWrapping = TextWrapping.Wrap; sm.Margin = new Thickness(0, 2, 10, 0); where.Children.Add(sm); }
+            info.Children.Add(where);
+            DockPanel.SetDock(info, Dock.Top); dock.Children.Add(info);
+
+            if (set.Files.Count == 0)
+            {
+                var sp = new StackPanel { Margin = new Thickness(0, 40, 0, 0), HorizontalAlignment = HorizontalAlignment.Center, MaxWidth = 520 };
+                var ic = Bits.Ic("folder-open", 34, Ui.Res("Muted")); ic.HorizontalAlignment = HorizontalAlignment.Center; sp.Children.Add(ic);
+                var t = Bits.T("Nothing to preview yet", 15, "Text", FontWeights.SemiBold); t.HorizontalAlignment = HorizontalAlignment.Center; t.Margin = new Thickness(0, 12, 0, 4); sp.Children.Add(t);
+                var m = Bits.Wrap("Pick a folder of fonts, or drop font files or a folder here. .ttf, .otf, .ttc and .woff files are shown in their own font; nothing is installed until you tick fonts and click Install.", "Muted");
+                m.TextAlignment = TextAlignment.Center; sp.Children.Add(m);
+                dock.Children.Add(sp);
+                return dock;
+            }
+            double size2 = C.S.PreviewSize; string text = string.IsNullOrEmpty(C.S.SampleText) ? "The quick brown fox" : C.S.SampleText;
+            var rows = set.Verdicts.Select(v => (IRow)new LambdaRow(() => LooseRow(set, v, size2, text))).ToList();
+            var list = Virtual.List(rows); list.Margin = new Thickness(0, 0, -14, 0); list.Padding = new Thickness(0, 0, 14, 16);
+            dock.Children.Add(list);
+            return dock;
+        }
+        void UpdatePreviewInstall()
+        {
+            var b = PreviewInstallButton; if (b == null) return;
+            int n = LooseFonts.ToInstall(C.Loose).Count;
+            b.Content = n == 0 ? "Install" : "Install " + n + " ticked...";
+            b.ToolTip = n == 0 ? "Tick the fonts you want to install" : "Opens the install dialog for " + Fmt.Count(n, "font") + " - it shows every step first";
+            b.IsEnabled = n > 0 && !C.Busy;
+        }
+        FrameworkElement LooseRow(LooseSet set, FileVerdict v, double size, string sample)
+        {
+            var dp = new DockPanel();
+            var tick = new CheckBox { Style = Ui.St("Tick"), IsChecked = v.WillInstall && set.Ticked.Contains(v.Source), IsEnabled = v.WillInstall, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0),
+                ToolTip = v.WillInstall ? "Tick to install it" : "Nothing to install" };
+            tick.Click += (s, e) => { if (tick.IsChecked == true) set.Ticked.Add(v.Source); else set.Ticked.Remove(v.Source); UpdatePreviewInstall(); };
+            DockPanel.SetDock(tick, Dock.Left); dp.Children.Add(tick);
+            var chip = LooseChip(v.Status); chip.VerticalAlignment = VerticalAlignment.Top; chip.Margin = new Thickness(10, 4, 0, 0);
+            DockPanel.SetDock(chip, Dock.Right); dp.Children.Add(chip);
+            var sp = new StackPanel();
+            var face = v.Faces.FirstOrDefault();
+            var line = new TextBlock { TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 0, 0, 2) };
+            line.Inlines.Add(new System.Windows.Documents.Run(v.Title) { FontSize = 12.5, FontWeight = FontWeights.SemiBold, Foreground = Ui.Res("Text") });
+            var fileName = LooseName(set, v.Source);
+            if (!string.Equals(fileName, v.Title, StringComparison.OrdinalIgnoreCase)) line.Inlines.Add(new System.Windows.Documents.Run("   " + fileName) { FontSize = 11.5, Foreground = Ui.Res("Muted") });
+            line.ToolTip = v.Source;
+            sp.Children.Add(line);
+            if (face != null)
+            {
+                var pv = FaceFonts.Preview(face, sample, size, false); pv.VerticalAlignment = VerticalAlignment.Center;
+                sp.Children.Add(new Border { Child = pv, Height = Math.Ceiling(size * 1.5) + 6, ClipToBounds = true });
+            }
+            if (v.Status != "new" && v.Note != null) { var n = Bits.Muted(v.Note); n.TextWrapping = TextWrapping.Wrap; n.Margin = new Thickness(0, 2, 0, 0); sp.Children.Add(n); }
+            dp.Children.Add(sp);
+            var card = new Border { Background = Ui.Res("Panel"), CornerRadius = new CornerRadius(10), Padding = new Thickness(12, 8, 14, 10), Margin = new Thickness(0, 0, 0, 8), Child = dp };
+            if (!v.WillInstall) card.Opacity = v.Status == "installed" ? 0.85 : 0.75;
+            return card;
+        }
+        static string LooseName(LooseSet set, string file)
+        {
+            if (set.Folder != null && file.StartsWith(set.Folder.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase)) return file.Substring(set.Folder.TrimEnd('\\').Length + 1);
+            return Path.GetFileName(file);
+        }
+        static Border LooseChip(string status)
+        {
+            switch (status)
+            {
+                case "new": return Bits.Chip("Not installed", "#6ED28C", "#6ED28C", 0x26);
+                case "update": return Bits.AccentChip("Newer than yours");
+                case "installed": return Bits.Chip("Installed", "#8F88A0", "#8F88A0", 0x26);
+                case "duplicate": return Bits.Chip("Repeated", "#FFB060", "#E0A030", 0x26);
+                default: return Bits.Chip("Can't read", "#E05A64", "#E05A64", 0x30);
+            }
+        }
+        void PickPreviewFolder()
+        {
+            if (C.SnapMode) return;
+            using (var d = new System.Windows.Forms.FolderBrowserDialog { Description = "Preview the fonts in a folder (and its sub-folders). Nothing is installed.", ShowNewFolderButton = false })
+            {
+                if (C.Loose.Folder != null) d.SelectedPath = C.Loose.Folder;
+                if (d.ShowDialog() != System.Windows.Forms.DialogResult.OK) return;
+                C.PreviewFolder(d.SelectedPath);
+            }
+        }
+        void PickPreviewFiles()
+        {
+            if (C.SnapMode) return;
+            var d = new Microsoft.Win32.OpenFileDialog { Title = "Preview fonts (nothing is installed)", Filter = "Fonts (*.ttf;*.otf;*.ttc;*.otc;*.woff;*.woff2)|*.ttf;*.otf;*.ttc;*.otc;*.woff;*.woff2", Multiselect = true };
+            if (d.ShowDialog(this) == true) C.PreviewFiles(d.FileNames, true);
+        }
+
+        // ================================================================ 1.3: a specimen sheet as a PDF (laid out here, no printer involved)
+        void SaveSpecimen(FontGroup g)
+        {
+            if (C.SnapMode) return;
+            var d = new Microsoft.Win32.SaveFileDialog { Title = "Save a specimen of " + g.Name, Filter = "PDF (*.pdf)|*.pdf", FileName = Specimen.FileName(g), DefaultExt = ".pdf", AddExtension = true, OverwritePrompt = true };
+            if (d.ShowDialog(this) != true) return;
+            Mouse.OverrideCursor = Cursors.Wait;
+            try
+            {
+                var n = Specimen.SavePdf(g, C.S.SampleText, C.Characters, d.FileName, DateTime.Now, Specimen.PaperFor(RegionInfo.CurrentRegion));
+                C.Say("Saved a " + n + "-page specimen of " + g.Name + " as " + Path.GetFileName(d.FileName) + ". Open it in a PDF viewer to print it.");
+            }
+            catch (Exception e) { C.Say("The specimen wasn't saved: " + Crash.NoPaths(e.Message)); }
+            finally { Mouse.OverrideCursor = null; }
+        }
+
         // ================================================================ duplicates
         UIElement DuplicatesPage()
         {
@@ -872,6 +1037,7 @@ namespace HallowFonts
             inst.Children.Add(Ui.Heading("Installing and removing"));
             inst.Children.Add(Ui.Small("Fonts are installed just for you - no admin needed: the file is copied to your own fonts folder (%LOCALAPPDATA%\\Microsoft\\Windows\\Fonts), registered for your account, and made available to apps at once."));
             inst.Children.Add(Ui.Small("Your own fonts are removed to the Recycle Bin. A font installed for everyone (system) can only be removed with the admin step - Windows asks first - and Windows' own core fonts (Segoe UI, Arial, Calibri, Consolas ...) are never removed."));
+            inst.Children.Add(Ui.Switch("Dropped fonts open in Preview - nothing is installed until you tick them and click Install", C.S.DropToPreview, on => { C.S.DropToPreview = on; C.S.Save(); }));   // 1.3
             sp.Children.Add(Ui.Card(inst));
             // about
             var ab = new StackPanel();

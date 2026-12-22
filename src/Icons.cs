@@ -22,8 +22,10 @@ namespace HallowFonts
             { "Install", "download" }, { "Install for me", "download" }, { "Install fonts...", "download" }, { "Uninstall", "trash-can" }, { "Uninstall...", "trash-can" },
             { "Remove with admin...", "shield-halved" }, { "Remove older copies", "broom" }, { "Export family...", "file-export" }, { "Export", "file-export" },
             { "Compare", "right-left" }, { "Clear", "xmark" }, { "Back", "arrow-left" }, { "Copy", "copy" }, { "Copy character", "copy" }, { "Favourite", "star" },
-            { "New collection", "plus" }, { "Add to collection", "layer-group" }, { "Open folder", "folder-open" }, { "Show file", "folder-open" }, { "Delete collection", "trash-can" },        };
-        static readonly string[][] Prefixes = { new[] { "Update", "download" }, new[] { "Remove ", "trash-can" } };
+            { "New collection", "plus" }, { "Add to collection", "layer-group" }, { "Open folder", "folder-open" }, { "Show file", "folder-open" }, { "Delete collection", "trash-can" },
+            { "Preview a folder...", "folder-open" }, { "Add files...", "plus" }, { "Specimen PDF...", "file-export" }, { "Tick all not installed", "check" }, { "Untick all", "xmark" },   // 1.3
+        };
+        static readonly string[][] Prefixes = { new[] { "Update", "download" }, new[] { "Remove ", "trash-can" }, new[] { "Install ", "download" } };   // 1.3: "Install 3 ticked..."
         public static string ForLabel(string label)
         {
             if (string.IsNullOrEmpty(label)) return null;

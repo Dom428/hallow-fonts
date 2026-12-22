@@ -31,7 +31,8 @@ namespace HallowFonts
                 var names = new List<string> { f.LegacyFamily, f.Family };
                 try
                 {
-                    var gt = new GlyphTypeface(new Uri(Woff.PreviewPath(f.File) + (f.Index > 0 ? "#" + f.Index : "")));
+                    var drawn = LooseFonts.DrawPath(f.File); if (drawn == null) { cache[key] = r; return r; }   // 1.3: a loose file is drawn from its private copy
+                    var gt = new GlyphTypeface(new Uri(drawn + (f.Index > 0 ? "#" + f.Index : "")));
                     names.AddRange(gt.Win32FamilyNames.Values); names.AddRange(gt.FamilyNames.Values);
                 }
                 catch { }
@@ -46,7 +47,8 @@ namespace HallowFonts
         }
         static bool Resolve(FontFace f, string name, Resolved r)
         {
-            var file = Woff.PreviewPath(f.File);   // 1.2: a .woff is drawn from its unpacked copy
+            var file = LooseFonts.DrawPath(f.File);   // 1.2: a .woff is drawn from its unpacked copy; 1.3: a font that isn't installed, from a private copy
+            if (file == null) return false;
             var dir = Path.GetDirectoryName(file).TrimEnd('\\') + "\\";
             var fam = new FontFamily(new Uri(dir), "./" + Path.GetFileName(file) + "#" + name);
             // the typeface of THIS face: same file (and face index for a collection), closest weight, same slant

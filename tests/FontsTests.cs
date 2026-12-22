@@ -60,6 +60,7 @@ namespace HallowFonts.Tests
                 UiAndFilters();
                 PipeAndStatus();
                 Tests12.All(Ok, Inputs, NewStore);   // tests\FontsTests12.cs (1.2: variable axes, character search, WOFF, update text)
+                Tests13.All(Ok, Inputs, NewStore);   // tests\FontsTests13.cs (1.3: Preview - fonts that aren't installed - and the specimen PDF)
                 CloseQuits();   // tests\QuitTests.cs (1.2.1: closing the window no longer crashes) - last: quitting stops the app's pipe
             }
             catch (Exception e) { fail++; Console.WriteLine("FAIL exception: " + e); }

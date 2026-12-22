@@ -1,8 +1,15 @@
-Hallow Fonts 1.2.1 - a better font manager for Windows 11
-=======================================================
+Hallow Fonts 1.3 - a better font manager for Windows 11
+=====================================================
 
-WHAT'S NEW IN 1.2.1
-- Fixed: closing the window could make the app crash and leave a crash report instead of quitting.
+WHAT'S NEW IN 1.3
+- Preview fonts that aren't installed: the new Preview tab shows every font file in a folder (or files you drop or pick), each
+  in its own font, and says whether it's installed already. Tick the ones you want and click Install - the usual install dialog
+  shows the steps first. Previewing never installs anything, and the files aren't kept open (you can move or delete them).
+- Drop to preview: switch it on (Preview tab or Settings) and fonts you drop on Hallow Fonts are previewed, not installed.
+- Specimen PDF: on a font's page, "Specimen PDF..." saves a specimen sheet (sizes, letters, text, every style, the characters)
+  as a PDF. Open it in any PDF viewer to print it.
+
+What's new in 1.2.1: closing the window could make the app crash and leave a crash report instead of quitting - fixed.
 
 What's new in 1.2: sliders for a variable font's axes (weight, width, slant, optical size ...) on its page, with a live preview
 and its named styles; search in the character map (type the character, its code like U+20AC, or its name); .woff web fonts can
@@ -28,6 +35,7 @@ What it does
   Windows' own fonts (Segoe UI, Arial, Calibri, Consolas ...) are never removed.
 - Duplicates: the same font installed more than once - keep the newest, remove the rest.
 - Favourites and collections; export a family's files to a folder.
+- Preview font files that aren't installed, and install only the ones you tick; save a specimen sheet of a family as a PDF.
 
 Light / dark follows Hallow (Settings > Look). Crash reports stay on this PC. Updates come from GitHub and ask first.
 

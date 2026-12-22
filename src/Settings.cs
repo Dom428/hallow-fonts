@@ -32,6 +32,7 @@ namespace HallowFonts
         public string SampleText = "The quick brown fox jumps over the lazy dog";
         public double PreviewSize = 28;
         public bool ShowBitmap;
+        public bool DropToPreview;   // 1.3: dropped font files open in Preview (nothing is installed) instead of the install dialog
         public string LastUpdateCheck, LastCrashShown;
 
         public static bool Frozen;   // --snap: nothing is written

@@ -78,6 +78,7 @@ namespace HallowFonts
             Directory.CreateDirectory(dir);
             Fmt.Now = Demo.Today;
             var root = Path.Combine(Path.GetTempPath(), "HallowFontsSnap" + Process.GetCurrentProcess().Id);
+            LooseFonts.CacheDir = Path.Combine(root, "preview-cache"); Woff.CacheDir = Path.Combine(root, "woff-cache");   // 1.3: every preview copy stays in the temp folder
             try { Run(app, dir, root); }
             finally { Demo.Clean(root); }
         }
@@ -160,6 +161,21 @@ namespace HallowFonts
                         w.ClosingForQuit = true; w.Close();
                     }
                 }
+                // 1.3: Preview - a folder of fonts that aren't installed (copies in the temp folder), two of them ticked; and the empty page
+                {
+                    LooseFonts.CacheDir = Path.Combine(root, "preview-cache"); Woff.CacheDir = Path.Combine(root, "woff-cache");
+                    var folder = PreviewFolder(root);
+                    foreach (var wide in new[] { 1240, 940 })
+                    {
+                        Controller c; MainWindow w; Make(root, wide, out c, out w);
+                        c.PreviewFolder(folder);
+                        foreach (var v in c.Loose.Verdicts.Where(x => x.WillInstall).Take(2)) c.Loose.Ticked.Add(v.Source);
+                        Save(w, dir, "preview-" + look + (wide == 1240 ? "" : "-narrow"), wide, wide == 1240 ? 800 : 700);
+                    }
+                    // dropped: a folder (a .woff, a .woff2, two fonts), a file that isn't a font, one that's installed
+                    { Controller c; MainWindow w; Make(root, 1240, out c, out w); c.PreviewFiles(new[] { Path.Combine(folder, "Brand kit"), Path.Combine(folder, "readme-not-a-font.ttf"), Path.Combine(folder, "georgia.ttf") }, false); Save(w, dir, "preview-dropped-" + look, 1240, 800); }
+                    { Controller c; MainWindow w; Make(root, 1240, out c, out w); c.S.DropToPreview = true; w.Go("preview"); Save(w, dir, "preview-empty-" + look, 1240, 800); }
+                }
                 // the confirm boxes: a per-user uninstall, and the explicit admin step for a system font
                 {
                     var d = new ConfirmDialog("Uninstall Gabriola?", "It's removed for your account and its files go to the Recycle Bin. Apps that are open may keep showing it until they restart.", new[] { "Gabriola.ttf" }, "Uninstall", null, false);
@@ -168,6 +184,43 @@ namespace HallowFonts
                     Snap.Save(d, Path.Combine(dir, "confirm-admin-" + look + ".png"), 520, 0); d.Close();
                 }
             }
+            Specimens(dir, root);
+        }
+        // 1.3: a made-up "downloaded fonts" folder: copies of some of Windows' fonts that the demo doesn't list as installed, one that it
+        // does (Georgia), a .woff, a .woff2 and a file that isn't a font - all inside the temp folder
+        public static string PreviewFolder(string root)
+        {
+            var folder = Path.Combine(root, "Downloads", "Fonts to try"); var sub = Path.Combine(folder, "Brand kit");
+            Directory.CreateDirectory(sub);
+            foreach (var n in new[] { "lucon.ttf", "Candaraz.ttf", "constan.ttf", "framd.ttf", "gadugi.ttf", "georgia.ttf", "Nirmala.ttc", "javatext.ttf" })
+            {
+                var src = Path.Combine(Demo.WinFonts, n); var dst = Path.Combine(n == "framd.ttf" || n == "gadugi.ttf" ? sub : folder, n);
+                if (File.Exists(src) && !File.Exists(dst)) { File.Copy(src, dst); File.SetAttributes(dst, FileAttributes.Normal); }
+            }
+            var cor = Path.Combine(Demo.WinFonts, "corbel.ttf");
+            if (File.Exists(cor)) File.WriteAllBytes(Path.Combine(sub, "Corbel Web.woff"), Woff.FromSfnt(File.ReadAllBytes(cor)));
+            File.WriteAllBytes(Path.Combine(sub, "Brand-Sans.woff2"), new byte[] { (byte)'w', (byte)'O', (byte)'F', (byte)'2', 0, 1, 0, 0 });
+            File.WriteAllText(Path.Combine(folder, "readme-not-a-font.ttf"), "this is not a font");
+            return folder;
+        }
+        // 1.3: the specimen sheets (paper: the same in light and dark) as PNGs of each page, and the PDF itself
+        static void Specimens(string dir, string root)
+        {
+            Controller c; MainWindow w; Make(root, 1240, out c, out w);
+            foreach (var name in new[] { "Georgia", "Bahnschrift" })
+            {
+                var g = c.Find(name); if (g == null) continue;
+                var tag = name.ToLowerInvariant();
+                var pages = Specimen.Pages(g, c.S.SampleText, c.Characters, Demo.Today, Specimen.A4);
+                for (int i = 0; i < pages.Count; i++)
+                {
+                    var enc = new System.Windows.Media.Imaging.PngBitmapEncoder(); enc.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(Specimen.Render(pages[i], 96)));
+                    using (var f = File.Create(Path.Combine(dir, "specimen-" + tag + "-p" + (i + 1) + ".png"))) enc.Save(f);
+                }
+                Specimen.SavePdf(g, c.S.SampleText, c.Characters, Path.Combine(dir, "specimen-" + tag + ".pdf"), Demo.Today, Specimen.A4);
+            }
+            Specimen.SavePdf(c.Find("Georgia"), c.S.SampleText, c.Characters, Path.Combine(dir, "specimen-georgia-letter.pdf"), Demo.Today, Specimen.Letter);
+            w.ClosingForQuit = true; w.Close();
         }
         static void Make(string root, double wide, out Controller c, out MainWindow w)
         {

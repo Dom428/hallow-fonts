@@ -1,6 +1,8 @@
 // Hallow Fonts - where things live, the few settings it keeps, and collections / favourites.
 //   %APPDATA%\HallowFonts        settings.json, collections.json, status.json (counts only), crashes\
+//   %APPDATA%\HallowFonts        1.4: sets.json (activation sets), history.json (installs / removals, for Undo)
 //   %LOCALAPPDATA%\HallowFonts   plans\ (the explicit list the admin step is given; removed after it ran)
+//   %LOCALAPPDATA%\HallowFonts   1.4: history\<id>\ (copies of removed fonts, kept for Undo; the newest 50 changes)
 // Test mode: HALLOW_FONTS_TESTDIR = a folder. Everything goes there, and the app uses a FAKE font store inside it
 // (<test dir>\store\...): no real font is installed or removed, no real Fonts key is written, no WM_FONTCHANGE is sent.
 using System;
@@ -22,6 +24,9 @@ namespace HallowFonts
         public static string LocalDir { get { return TestMode ? Path.Combine(TestDir, "local") : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "HallowFonts"); } }
         public static string Plans { get { return Path.Combine(LocalDir, "plans"); } }
         public static string Collections { get { return Path.Combine(Dir, "collections.json"); } }
+        public static string Sets { get { return Path.Combine(Dir, "sets.json"); } }                  // 1.4: activation sets
+        public static string History { get { return Path.Combine(Dir, "history.json"); } }            // 1.4: what was installed / removed
+        public static string HistoryCopies { get { return Path.Combine(LocalDir, "history"); } }     // 1.4: the kept copies of removed fonts (for Undo)
         public static string FakeStore { get { return TestMode ? Path.Combine(TestDir, "store") : null; } }
     }
 
@@ -33,6 +38,8 @@ namespace HallowFonts
         public double PreviewSize = 28;
         public bool ShowBitmap;
         public bool DropToPreview;   // 1.3: dropped font files open in Preview (nothing is installed) instead of the install dialog
+        public string CompareView = "columns";   // 1.4: compare side by side ("columns") or one line per font ("lines")
+        public bool SetsOffOnQuit;               // 1.4: switch activation sets off when Hallow Fonts closes (off: they stay on until you sign out)
         public string LastUpdateCheck, LastCrashShown;
 
         public static bool Frozen;   // --snap: nothing is written
@@ -47,6 +54,7 @@ namespace HallowFonts
             if (PreviewSize < 10 || PreviewSize > 120 || double.IsNaN(PreviewSize)) PreviewSize = 28;
             if (string.IsNullOrEmpty(SampleText)) SampleText = new FontsSettings().SampleText;
             Look = HallowFonts.Look.Normalize(Look);
+            if (CompareView != "lines") CompareView = "columns";
         }
         public void Save()
         {

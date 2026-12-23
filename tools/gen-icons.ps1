@@ -3,7 +3,7 @@
 #   .\tools\gen-icons.ps1                      looks in the sibling repos next to this one (..\HallowFiles, ..\HallowUninstall, ...)
 #   .\tools\gen-icons.ps1 -From <Icons.g.cs>   use these files instead
 param([string[]]$From)
-$fa = 'check xmark gear arrows-rotate spinner folder-open download trash-can shield-halved broom file-export right-left arrow-left copy star plus layer-group font clock clone circle-info magnifying-glass text-width circle-check chevron-down chevron-right triangle-exclamation' -split ' '
+$fa = 'check xmark gear arrows-rotate spinner folder-open download trash-can shield-halved broom file-export right-left arrow-left copy star plus layer-group font clock clone circle-info magnifying-glass text-width circle-check chevron-down chevron-right triangle-exclamation clock-rotate-left rotate-left power-off bars table-columns ellipsis' -split ' '
 if (-not $From) { $From = Get-ChildItem (Join-Path $PSScriptRoot '..\..') -Directory -Filter 'Hallow*' | Where-Object { $_.Name -ne 'HallowFonts' } | ForEach-Object { Join-Path $_.FullName 'src\Icons.g.cs' } | Where-Object { Test-Path $_ } }
 $have = @{}
 foreach ($f in $From) {

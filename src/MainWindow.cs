@@ -15,7 +15,7 @@ using System.Windows.Threading;
 
 namespace HallowFonts
 {
-    public class MainWindow : Window
+    public partial class MainWindow : Window
     {
         readonly Controller C; public bool ClosingForQuit;
         public string Page = "fonts";            // fonts | favourites | recent | collection | duplicates | compare | detail | settings
@@ -47,6 +47,8 @@ namespace HallowFonts
                 if (e.Key == Key.F5) C.Reload(null);
                 else if (e.Key == Key.F && Keyboard.Modifiers == ModifierKeys.Control) { if (searchBox == null) Go("fonts"); if (searchBox != null) searchBox.Focus(); }
                 else if (e.Key == Key.Escape && Page == "detail") Go(detailBack);
+                else if (e.Key == Key.Z && Keyboard.Modifiers == ModifierKeys.Control && !(Keyboard.FocusedElement is TextBox)) { UndoLast(); e.Handled = true; }   // 1.4
+                else if (Keyboard.Modifiers == ModifierKeys.Control && TabFor(e.Key) != null) { Go(TabFor(e.Key)); e.Handled = true; }                          // 1.4: Ctrl+1 ... Ctrl+8
             };
             DragOver += (s, e) => { e.Effects = (DropPreviews ? DroppedPaths(e.Data).Count : FontFiles(e.Data).Count) > 0 ? DragDropEffects.Copy : DragDropEffects.None; e.Handled = true; };
             Drop += (s, e) =>
@@ -104,6 +106,8 @@ namespace HallowFonts
                 case "compare": body = ComparePage(); break;
                 case "duplicates": body = DuplicatesPage(); break;
                 case "preview": body = PreviewPage(); break;
+                case "sets": body = SetsPage(); break;          // 1.4
+                case "history": body = HistoryPage(); break;    // 1.4
                 case "settings": body = SettingsPage(); break;
                 default: body = FontsPage(); break;
             }
@@ -140,12 +144,19 @@ namespace HallowFonts
             tabs.Children.Add(NavItem("duplicates", "Duplicates", C.Dups.Count.ToString()));
             tabs.Children.Add(NavItem("compare", "Compare", C.Compare.Count + "/4"));
             tabs.Children.Add(NavItem("preview", "Preview", C.Loose.Files.Count > 0 ? C.Loose.Files.Count.ToString("N0", CultureInfo.InvariantCulture) : null));   // 1.3
+            tabs.Children.Add(NavItem("sets", "Sets", C.Sets.OnCount > 0 ? C.Sets.OnCount + " on" : C.Sets.Sets.Count > 0 ? C.Sets.Sets.Count.ToString() : null));   // 1.4
             tabs.Children.Add(CollectionsTab());
             Grid.SetColumn(tabs, 1); g.Children.Add(tabs);
-            var gear = new ToggleButton { Content = "Settings", Tag = "icon", Style = Ui.St("Ghost"), Padding = new Thickness(9, 8, 9, 8), ToolTip = "Settings", IsChecked = Page == "settings", Margin = new Thickness(0, 0, 14, 0), VerticalAlignment = VerticalAlignment.Center };
+            var right = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 14, 0), VerticalAlignment = VerticalAlignment.Center };
+            var hist = new ToggleButton { Content = "History", Tag = "icon", Style = Ui.St("Ghost"), Padding = new Thickness(9, 8, 9, 8), ToolTip = "History - what was installed and removed, with Undo (Ctrl+Z)", IsChecked = Page == "history", Margin = new Thickness(0, 0, 4, 0) };   // 1.4
+            hist.Click += (s, e) => Go("history");
+            System.Windows.Automation.AutomationProperties.SetName(hist, "History");
+            right.Children.Add(hist);
+            var gear = new ToggleButton { Content = "Settings", Tag = "icon", Style = Ui.St("Ghost"), Padding = new Thickness(9, 8, 9, 8), ToolTip = "Settings", IsChecked = Page == "settings" };
             gear.Click += (s, e) => Go("settings");
             System.Windows.Automation.AutomationProperties.SetName(gear, "Settings");
-            Grid.SetColumn(gear, 2); g.Children.Add(gear);
+            right.Children.Add(gear);
+            Grid.SetColumn(right, 2); g.Children.Add(right);
             return new Border { Background = Ui.Res("Bg"), Child = g };
         }
         ToggleButton Tab(string label, string count, bool on)
@@ -231,11 +242,13 @@ namespace HallowFonts
                 case "collection": l = l.Where(g => C.Coll.Contains(CollectionName, g.Name)); break;
             }
             l = l.Where(g => Catalog.Matches(g, Search));
-            if (ClassFilter != "all") l = l.Where(g => g.Class.ToString().ToLowerInvariant() == ClassFilter);
             if (VariableOnly) l = l.Where(g => g.Variable);
             if (SourceFilter == "user") l = l.Where(g => g.HasUser); else if (SourceFilter == "system") l = l.Where(g => g.HasSystem);
+            ClassCounts = l.GroupBy(g => g.Class).ToDictionary(x => x.Key, x => x.Count());   // 1.4: the chips' counts (what each category would show)
+            if (ClassFilter != "all") l = l.Where(g => g.Class.ToString().ToLowerInvariant() == ClassFilter);
             return l.ToList();
         }
+        public Dictionary<FontClass, int> ClassCounts = new Dictionary<FontClass, int>();
         const double CardMin = 290, Gap = 12;
         int Cols() { return Math.Max(1, (int)((PageWidth - 14 + Gap) / (CardMin + Gap))); }
         UIElement FontsPage()
@@ -274,10 +287,13 @@ namespace HallowFonts
 
             // filters
             var chips = new WrapPanel { Margin = new Thickness(0, 0, 0, 6) };
-            foreach (var cf in new[] { "all", "serif", "sans", "mono", "script", "display", "symbol" })
+            classChips.Clear();
+            foreach (var cf in ClassKeys)
             {
                 var k = cf; var label = cf == "all" ? "All" : Catalog.ClassLabel((FontClass)Enum.Parse(typeof(FontClass), cf, true));
-                chips.Children.Add(Bits.ChipBtn(label, ClassFilter == cf, () => { ClassFilter = k; RebuildKeepSearchFocus(); }));
+                var chip = Bits.ChipBtn(label, ClassFilter == cf, () => { ClassFilter = k; RebuildKeepSearchFocus(); });
+                chip.ToolTip = cf == "all" ? "Every category" : label + " - from each font's own data (PANOSE, OS/2 family class, the fixed-pitch flag), else its name";   // 1.4
+                classChips[cf] = chip; chips.Children.Add(chip);
             }
             chips.Children.Add(new Border { Width = 1, Height = 22, Background = Ui.Res("Line"), Margin = new Thickness(6, 4, 12, 10) });
             chips.Children.Add(Bits.ChipBtn("Variable", VariableOnly, () => { VariableOnly = !VariableOnly; RebuildKeepSearchFocus(); }));
@@ -295,7 +311,7 @@ namespace HallowFonts
         TextBox SampleBox()
         {
             var t = new TextBox { Style = Ui.St("Field"), Text = C.S.SampleText, ToolTip = "Your sample text - every preview shows it", Height = 34 };
-            t.TextChanged += (s, e) => { C.S.SampleText = t.Text; SaveSoon(); gridSoon.Stop(); gridSoon.Start(); if (Page == "compare" || Page == "detail" || Page == "preview") { compareSoon.Stop(); compareSoon.Start(); } };
+            t.TextChanged += (s, e) => { C.S.SampleText = t.Text; SaveSoon(); gridSoon.Stop(); gridSoon.Start(); if (Page == "compare" || Page == "detail" || Page == "preview" || Page == "sets") { compareSoon.Stop(); compareSoon.Start(); } };
             return t;
         }
         DispatcherTimer compareSoonT;
@@ -322,7 +338,7 @@ namespace HallowFonts
             {
                 C.S.PreviewSize = Math.Round(sl.Value); lbl.Text = C.S.PreviewSize + " px"; SaveSoon();
                 if (grid != null) { gridSoon.Stop(); gridSoon.Start(); }
-                else if (Page == "compare" || Page == "preview") { compareSoon.Stop(); compareSoon.Start(); }
+                else if (Page == "compare" || Page == "preview" || Page == "sets") { compareSoon.Stop(); compareSoon.Start(); }
             };
             sp.Children.Add(sl); sp.Children.Add(lbl);
             return sp;
@@ -338,6 +354,7 @@ namespace HallowFonts
         {
             if (grid == null) return;
             var list = Filtered();
+            UpdateClassChips();   // 1.4: counts on the category chips
             gridCols = Cols();
             double avail = PageWidth - 14;
             double cw = Math.Floor((avail - Gap * (gridCols - 1)) / gridCols);
@@ -478,6 +495,8 @@ namespace HallowFonts
             two.Children.Add(Bits.Card(styles, new Thickness(12, 12, 12, 10)));
             var about = About(f, g); Grid.SetColumn(about, 2); two.Children.Add(about);
             body.Children.Add(two);
+            // 1.4: the size waterfall - the sample in the chosen style from 8 to 96 pt
+            var wf = Waterfall(f, g, wAll); wf.Margin = new Thickness(0, 0, 0, 14); body.Children.Add(wf);
             // characters
             body.Children.Add(CharMap(f, wAll));
             outer.Children.Add(new ScrollViewer { Content = body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false, Margin = new Thickness(0, 0, -14, 0) });
@@ -566,6 +585,7 @@ namespace HallowFonts
             var sp = new StackPanel();
             sp.Children.Add(Ui.Label("ABOUT THIS STYLE"));
             sp.Children.Add(Bits.Row2("Full name", Bits.Value(f.FullName)));
+            sp.Children.Add(Bits.Row2("Category", Bits.Value(Catalog.ClassText(f))));   // 1.4
             sp.Children.Add(Bits.Row2("Designer", Bits.Value(f.Designer)));
             sp.Children.Add(Bits.Row2("Made by", Bits.Value(f.Manufacturer ?? (string.IsNullOrEmpty(f.Vendor) ? null : "Vendor ID " + f.Vendor))));
             sp.Children.Add(Bits.Row2("Version", Bits.Value(Fmt.Version(f))));
@@ -726,71 +746,7 @@ namespace HallowFonts
             });
         }
 
-        // ================================================================ compare
-        UIElement ComparePage()
-        {
-            var dock = new DockPanel { Margin = new Thickness(24, 18, 24, 0) };
-            var clear = C.Compare.Count > 0 ? Ui.Ghost("Clear", "Take all fonts out of compare", () => { C.Compare.Clear(); C.Fire(); Rebuild(); }) : null;
-            var head = Bits.Header("Compare", "Up to 4 families side by side. Tick the box on a font card (or Compare on its page) to add it.", clear);
-            DockPanel.SetDock(head, Dock.Top); dock.Children.Add(head);
-            var bar = new Grid { Margin = new Thickness(0, 0, 0, 12) };
-            bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            bar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            var sample = SampleBox(); focusSample = sample; bar.Children.Add(sample);
-            var size = SizeSlider(); size.Margin = new Thickness(14, 0, 0, 0); Grid.SetColumn(size, 1); bar.Children.Add(size);
-            DockPanel.SetDock(bar, Dock.Top); dock.Children.Add(bar);
-            var fams = C.Compare.Select(n => C.Find(n)).Where(g => g != null).ToList();
-            if (fams.Count < 2)
-            {
-                var sp = new StackPanel { Margin = new Thickness(0, 30, 0, 0), HorizontalAlignment = HorizontalAlignment.Center };
-                var ic = Bits.Ic("right-left", 34, Ui.Res("Muted")); ic.HorizontalAlignment = HorizontalAlignment.Center; sp.Children.Add(ic);
-                var t = Bits.T(fams.Count == 0 ? "Nothing to compare yet" : "Add one more font", 15, "Text", FontWeights.SemiBold); t.HorizontalAlignment = HorizontalAlignment.Center; t.Margin = new Thickness(0, 12, 0, 4); sp.Children.Add(t);
-                var m = Bits.Muted("Tick the compare box on 2 to 4 font cards in All fonts."); m.HorizontalAlignment = HorizontalAlignment.Center; sp.Children.Add(m);
-                if (fams.Count == 1) { var one = Bits.Muted("In compare: " + fams[0].Name); one.HorizontalAlignment = HorizontalAlignment.Center; one.Margin = new Thickness(0, 8, 0, 0); sp.Children.Add(one); }
-                var go = Ui.Ghost("Back", "All fonts", () => Go("fonts")); go.Content = "Back"; go.HorizontalAlignment = HorizontalAlignment.Center; go.Margin = new Thickness(0, 14, 0, 0); sp.Children.Add(go);
-                dock.Children.Add(sp);
-                return dock;
-            }
-            var cols = new Grid { Margin = new Thickness(0, 0, 14, 20) };
-            for (int i = 0; i < fams.Count; i++)
-            {
-                if (i > 0) cols.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(12) });
-                cols.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            }
-            double colW = (PageWidth - 14 - 12 * (fams.Count - 1)) / fams.Count;
-            for (int i = 0; i < fams.Count; i++) { var c = CompareCol(fams[i], colW); Grid.SetColumn(c, i * 2); cols.Children.Add(c); }
-            dock.Children.Add(new ScrollViewer { Content = cols, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false, Margin = new Thickness(0, 0, -14, 0) });
-            return dock;
-        }
-        UIElement CompareCol(FontGroup g, double w)
-        {
-            var sp = new StackPanel();
-            var top = new DockPanel();
-            var x = Ui.IconBtn("x", "Take out of compare", () => { C.ToggleCompare(g.Name); Rebuild(); }); x.VerticalAlignment = VerticalAlignment.Top; DockPanel.SetDock(x, Dock.Right); top.Children.Add(x);
-            var nm = Bits.T(g.Name, 14, "Text", FontWeights.SemiBold); nm.Cursor = Cursors.Hand; nm.MouseLeftButtonUp += (s, e) => OpenDetail(g); top.Children.Add(nm);
-            sp.Children.Add(top);
-            var m = Bits.Muted(Catalog.ClassLabel(g.Class) + " - " + Fmt.Count(g.StyleCount, "style") + (g.Variable ? " - variable" : "")); m.Margin = new Thickness(0, 0, 0, 10); sp.Children.Add(m);
-            var sample = string.IsNullOrEmpty(C.S.SampleText) ? g.Name : C.S.SampleText; double size = C.S.PreviewSize;
-            Action<string, FontFace, string, double, bool> add = (label, face, text, sz, wrap) =>
-            {
-                if (face == null) return;
-                var l = Ui.Label(label); l.Margin = new Thickness(0, 6, 0, 2); sp.Children.Add(l);
-                var p = FaceFonts.Preview(face, text, sz, wrap); if (!wrap) { p.TextTrimming = TextTrimming.CharacterEllipsis; }
-                p.MaxHeight = sz * 1.5 * 3; sp.Children.Add(p);
-            };
-            add("REGULAR", g.Main, sample, size, true);
-            add("BOLD", g.Bold, sample, size, true);
-            add("ITALIC", g.ItalicFace, sample, size, true);
-            add("ALPHABET", g.Main, "ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz", 18, true);
-            add("FIGURES & PUNCTUATION", g.Main, "0123456789 !?&@#%()[]{}\"'.,;:", 18, true);
-            var f = g.Main;
-            // a compact block (the columns can be narrow)
-            var meta = Bits.Wrap(Fmt.Version(f) + "\n" + (f.Designer ?? f.Manufacturer ?? "-") + "\n" + f.Glyphs.ToString("N0", CultureInfo.InvariantCulture) + " glyphs - " + Catalog.Embedding(f.FsType), "Muted");
-            meta.FontSize = 11.5; meta.Margin = new Thickness(0, 12, 0, 0); meta.LineHeight = 17;
-            sp.Children.Add(meta);
-            var card = Bits.Card(sp, new Thickness(16, 10, 10, 14));
-            return card;
-        }
+        // ================================================================ compare: MainWindow14.cs (1.4: aligned rows, a style per font, lines view, add from here)
 
         // ================================================================ 1.3: Preview - fonts that aren't installed
         // A folder (or dropped files) listed with a preview of each, read straight from the files; nothing is installed or registered.
@@ -806,7 +762,8 @@ namespace HallowFonts
             var install = Bits.Accent("Install", null, () => C.InstallTicked());
             PreviewInstallButton = install; UpdatePreviewInstall();
             var sub = "Fonts that aren't installed, drawn straight from their files. Previewing installs nothing - tick the ones you want, then Install (just for you, no admin).";
-            var head = Bits.Header("Preview fonts", sub, pick, addF, clear, install); DockPanel.SetDock(head, Dock.Top); dock.Children.Add(head);
+            var asSet = set.Files.Count > 0 ? Ui.Ghost("Save as set...", "Keep these files as an activation set - switch them on for this session without installing (Sets)", () => SaveLooseAsSet()) : null;   // 1.4
+            var head = Bits.Header("Preview fonts", sub, pick, addF, clear, asSet, install); DockPanel.SetDock(head, Dock.Top); dock.Children.Add(head);
             // sample text | size
             var bar = new Grid { Margin = new Thickness(0, 0, 0, 10) };
             bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -1038,6 +995,8 @@ namespace HallowFonts
             inst.Children.Add(Ui.Small("Fonts are installed just for you - no admin needed: the file is copied to your own fonts folder (%LOCALAPPDATA%\\Microsoft\\Windows\\Fonts), registered for your account, and made available to apps at once."));
             inst.Children.Add(Ui.Small("Your own fonts are removed to the Recycle Bin. A font installed for everyone (system) can only be removed with the admin step - Windows asks first - and Windows' own core fonts (Segoe UI, Arial, Calibri, Consolas ...) are never removed."));
             inst.Children.Add(Ui.Switch("Dropped fonts open in Preview - nothing is installed until you tick them and click Install", C.S.DropToPreview, on => { C.S.DropToPreview = on; C.S.Save(); }));   // 1.3
+            inst.Children.Add(Ui.Small("Every install and removal is kept in History (the clock at the top, or Ctrl+Z for the last one) with Undo. Before a font is removed, Hallow Fonts keeps a copy of it, so Undo works even after the Recycle Bin is emptied (the newest 50 changes)."));   // 1.4
+            inst.Children.Add(Ui.Switch("Switch activation sets off when Hallow Fonts closes (otherwise they stay on until you sign out or restart)", C.S.SetsOffOnQuit, on => { C.S.SetsOffOnQuit = on; C.S.Save(); }));
             sp.Children.Add(Ui.Card(inst));
             // about
             var ab = new StackPanel();

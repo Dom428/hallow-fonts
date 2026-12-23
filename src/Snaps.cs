@@ -176,6 +176,29 @@ namespace HallowFonts
                     { Controller c; MainWindow w; Make(root, 1240, out c, out w); c.PreviewFiles(new[] { Path.Combine(folder, "Brand kit"), Path.Combine(folder, "readme-not-a-font.ttf"), Path.Combine(folder, "georgia.ttf") }, false); Save(w, dir, "preview-dropped-" + look, 1240, 800); }
                     { Controller c; MainWindow w; Make(root, 1240, out c, out w); c.S.DropToPreview = true; w.Go("preview"); Save(w, dir, "preview-empty-" + look, 1240, 800); }
                 }
+                // 1.4: activation sets (one on, one with a missing file), history with Undo, compare's new views, the waterfall, empty pages
+                {
+                    var folder = PreviewFolder(root);
+                    foreach (var wide in new[] { 1240, 940 })
+                    {
+                        var tag = look + (wide == 1240 ? "" : "-narrow"); double h = wide == 1240 ? 800 : 700;
+                        Controller c; MainWindow w;
+                        Make(root, wide, out c, out w); DemoSets(c, folder); w.Go("sets"); Save(w, dir, "sets-" + tag, wide, h);
+                        Make(root, wide, out c, out w); DemoHistory(c, root); w.Go("history"); Save(w, dir, "history-" + tag, wide, h);
+                        Make(root, wide, out c, out w); c.CompareStyle[Catalog.Norm("Georgia")] = "Bold"; w.Go("compare"); Save(w, dir, "compare14-columns-" + tag, wide, h);
+                        Make(root, wide, out c, out w); c.S.CompareView = "lines"; w.Go("compare"); Save(w, dir, "compare14-lines-" + tag, wide, h);
+                        Make(root, wide, out c, out w); w.OpenDetail(c.Find("Georgia")); Save(w, dir, "detail14-full-georgia-" + tag, wide, 0);   // the whole page: the waterfall under the styles
+                        if (wide == 1240)
+                        {
+                            Make(root, wide, out c, out w); c.Compare.Clear(); c.Compare.Add("Georgia"); w.compareQuery = "ca"; w.Go("compare"); Save(w, dir, "compare14-add-" + tag, wide, h);
+                            Make(root, wide, out c, out w); w.Go("sets"); Save(w, dir, "sets-empty-" + tag, wide, h);
+                            Make(root, wide, out c, out w); w.Go("history"); Save(w, dir, "history-empty-" + tag, wide, h);
+                            Make(root, wide, out c, out w); w.OpenDetail(c.Find("Consolas")); w.Rebuild(); Save(w, dir, "detail14-full-consolas-" + tag, wide, 0);
+                            Make(root, wide, out c, out w); c.PreviewFolder(folder); Save(w, dir, "preview14-saveset-" + tag, wide, h);
+                            Make(root, wide, out c, out w); w.ClassFilter = "mono"; w.Go("fonts"); Save(w, dir, "grid14-mono-" + tag, wide, h);
+                        }
+                    }
+                }
                 // the confirm boxes: a per-user uninstall, and the explicit admin step for a system font
                 {
                     var d = new ConfirmDialog("Uninstall Gabriola?", "It's removed for your account and its files go to the Recycle Bin. Apps that are open may keep showing it until they restart.", new[] { "Gabriola.ttf" }, "Uninstall", null, false);
@@ -202,6 +225,34 @@ namespace HallowFonts
             File.WriteAllBytes(Path.Combine(sub, "Brand-Sans.woff2"), new byte[] { (byte)'w', (byte)'O', (byte)'F', (byte)'2', 0, 1, 0, 0 });
             File.WriteAllText(Path.Combine(folder, "readme-not-a-font.ttf"), "this is not a font");
             return folder;
+        }
+        // 1.4: two made-up sets of the temp folder's fonts - "Poster project" switched on (through the FAKE store's log), "Client X brand" off
+        static void DemoSets(Controller c, string folder)
+        {
+            c.Sets = new SetStore { Session = WinSession.Key() };
+            int sk; var files = LooseFonts.Scan(folder, out sk);
+            c.Sets.AddFiles("Poster project", files.Where(f => f.EndsWith("lucon.ttf") || f.EndsWith("Candaraz.ttf") || f.EndsWith("constan.ttf") || f.EndsWith("framd.ttf") || f.EndsWith("georgia.ttf")));
+            c.Sets.AddFiles("Client X brand", files.Where(f => f.EndsWith("gadugi.ttf") || f.EndsWith("javatext.ttf") || f.EndsWith(".woff") || f.EndsWith("Nirmala.ttc")));
+            c.Sets.Get("Client X brand").Files.Add(Path.Combine(folder, "Brand kit", "Brand-Display.otf"));   // a file that's gone
+            c.SwitchSet(c.Sets.Get("Poster project"), true, null);
+            c.Message = "\"Poster project\" is on: " + c.Sets.Get("Poster project").Note + " Apps that were already open may need a restart to show the fonts.";
+        }
+        // 1.4: a made-up history: an install (undoable), a removal with its kept copy (undoable), an update that was undone, and its undo
+        static void DemoHistory(Controller c, string root)
+        {
+            var copies = Path.Combine(root, "history-copies");
+            c.Hist = new HistoryStore { BackupRoot = copies };
+            var gab = c.Find("Gabriola"); var ink = c.Find("Ink Free");
+            var kept = Path.Combine(copies, "demo-2", "oldcorp.ttf"); Directory.CreateDirectory(Path.GetDirectoryName(kept));
+            var src = Path.Combine(Demo.WinFonts, "constan.ttf"); if (File.Exists(src) && !File.Exists(kept)) { File.Copy(src, kept); File.SetAttributes(kept, FileAttributes.Normal); }
+            Func<double, string> at = hours => Demo.Today.AddHours(-hours).ToString("s", System.Globalization.CultureInfo.InvariantCulture);
+            var e4 = new HistoryEntry { Id = "demo-4", When = at(240), Installed = { new HistoryItem { Family = "Verdana", Style = "Regular", File = "Verdana Regular.ttf", Scope = FontSource.User } }, Removed = { new HistoryItem { Family = "Verdana", Style = "Regular", File = "verdana-old.ttf", Scope = FontSource.User } }, Undone = true, UndoneWhen = at(200) };
+            var e3 = new HistoryEntry { Id = "demo-3", When = at(200), UndoOf = "demo-4", Removed = { new HistoryItem { Family = "Verdana", Style = "Regular", File = "Verdana Regular.ttf", Scope = FontSource.User } } };
+            var e2 = new HistoryEntry { Id = "demo-2", When = at(26), Removed = { new HistoryItem { Family = "Old Corp Sans", Style = "Regular", File = Path.Combine(c.Store.FontsDir(FontSource.User), "oldcorp.ttf"), Backup = kept, Scope = FontSource.User } } };
+            var e1 = new HistoryEntry { Id = "demo-1", When = at(2) };
+            if (gab != null) e1.Installed.Add(new HistoryItem { Family = gab.Name, Style = "Regular", File = gab.Main.File, Scope = FontSource.User });
+            if (ink != null) e1.Installed.Add(new HistoryItem { Family = ink.Name, Style = "Regular", File = ink.Main.File, Scope = FontSource.User });
+            foreach (var e in new[] { e4, e3, e2, e1 }) { e.Title = History.Title(e); c.Hist.Entries.Insert(0, e); }
         }
         // 1.3: the specimen sheets (paper: the same in light and dark) as PNGs of each page, and the PDF itself
         static void Specimens(string dir, string root)

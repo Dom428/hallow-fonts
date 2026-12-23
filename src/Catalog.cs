@@ -24,7 +24,7 @@ namespace HallowFonts
         public byte[] Panose = new byte[10]; public uint[] UnicodeRange = new uint[4];
         public List<VarAxis> Axes = new List<VarAxis>();
         public DateTime Added; public long Size;
-        public FontClass Class;
+        public FontClass Class; public string ClassWhy;   // 1.4: what decided the category (PANOSE, OS/2 family class, the fixed-pitch flag, the name)
         public string Key { get { return Catalog.Norm(Family) + "|" + Catalog.Norm(Style); } }
         public string FileName { get { return Path.GetFileName(File ?? ""); } }
         public string Format { get { return Bitmap ? "Bitmap (.fon)" : (Collection ? "Collection, " : "") + (Cff ? "OpenType (PostScript outlines)" : "TrueType"); } }
@@ -145,7 +145,7 @@ namespace HallowFonts
             f.Italic = (fi.FsSelection & 1) != 0 || (fi.MacStyle & 2) != 0 || Regex.IsMatch(f.Style, "italic|oblique", RegexOptions.IgnoreCase);
             f.FixedPitch = fi.FixedPitch; f.Variable = fi.Variable; f.Axes = fi.Axes; f.Instances = fi.Instances;
             f.Panose = fi.Panose; f.UnicodeRange = fi.UnicodeRange;
-            f.Class = Classify(f);
+            string why; f.Class = Classify(f, out why); f.ClassWhy = why;
             return f;
         }
         // "Version 7.00" / "Version 1.300;PS 1.0" / "6.96" -> 7.00, 1.3, 6.96; else the head table's revision
@@ -184,27 +184,51 @@ namespace HallowFonts
         static readonly Regex DisplayName = new Regex(@"display|poster|stencil|impact|headline|black ?letter|old english|jokerman|showcard|broadway|bauhaus|algerian|ravie|snap itc|curlz|\bdeco\b", RegexOptions.IgnoreCase);
         static readonly Regex SansName = new Regex(@"\bsans\b|grotesk|grotesque|gothic|\bui\b|arial|helvetica|verdana|tahoma|calibri|segoe|bahnschrift|candara|corbel|trebuchet|franklin|gill|futura|\bhei\b|yahei|jhenghei|malgun|meiryo|nirmala|leelawadee|ebrima|gadugi|selawik|\binter\b|roboto|open sans|noto sans", RegexOptions.IgnoreCase);
         static readonly Regex SerifName = new Regex(@"serif|times|georgia|cambria|garamond|palatino|book antiqua|constantia|sylfaen|baskerville|bodoni|century|\bsong\b|simsun|mincho|minion|caslon|sitka|\bsong\b", RegexOptions.IgnoreCase);
-        public static FontClass Classify(FontFace f)
+        static readonly Regex SansWord = new Regex(@"\bsans\b|grotesk|grotesque", RegexOptions.IgnoreCase), SerifWord = new Regex(@"\bserif\b", RegexOptions.IgnoreCase);   // 1.4
+        public static FontClass Classify(FontFace f) { string why; return Classify(f, out why); }
+        // 1.4: also says WHY (shown on the family page): which of the font's own data - or its name - decided it
+        public static FontClass Classify(FontFace f, out string why)
         {
             var name = (f.Family ?? "") + " " + (f.LegacyFamily ?? "");
             byte kind = f.Panose != null && f.Panose.Length > 0 ? f.Panose[0] : (byte)0;
             byte serifStyle = f.Panose != null && f.Panose.Length > 1 ? f.Panose[1] : (byte)0;
             byte proportion = f.Panose != null && f.Panose.Length > 3 ? f.Panose[3] : (byte)0;
             int cls = (f.FamilyClass >> 8) & 0xFF;
-            if (kind == 5 || cls == 12 || SymbolName.IsMatch(name)) return FontClass.Symbol;
-            if (f.FixedPitch || (kind == 2 && proportion == 9) || MonoName.IsMatch(name)) return FontClass.Mono;
-            if (kind == 3 || cls == 10 || ScriptName.IsMatch(name)) return FontClass.Script;
-            if (kind == 4 || cls == 9 || DisplayName.IsMatch(name)) return FontClass.Display;
-            if (SansName.IsMatch(name) && !Regex.IsMatch(name, @"\bserif\b", RegexOptions.IgnoreCase)) return FontClass.Sans;
-            if (SerifName.IsMatch(name)) return FontClass.Serif;
+            if (kind == 5) { why = "PANOSE: symbol / pictorial"; return FontClass.Symbol; }
+            if (cls == 12) { why = "OS/2 family class: symbolic"; return FontClass.Symbol; }
+            if (SymbolName.IsMatch(name)) { why = "its name"; return FontClass.Symbol; }
+            if (f.FixedPitch) { why = "the fixed-pitch flag (post table)"; return FontClass.Mono; }
+            if (kind == 2 && proportion == 9) { why = "PANOSE: monospaced proportion"; return FontClass.Mono; }
+            if (MonoName.IsMatch(name)) { why = "its name"; return FontClass.Mono; }
+            if (kind == 3) { why = "PANOSE: handwritten"; return FontClass.Script; }
+            if (cls == 10) { why = "OS/2 family class: script"; return FontClass.Script; }
+            if (ScriptName.IsMatch(name)) { why = "its name"; return FontClass.Script; }
+            if (kind == 4) { why = "PANOSE: decorative"; return FontClass.Display; }
+            if (cls == 9) { why = "OS/2 family class: ornamental"; return FontClass.Display; }
+            if (DisplayName.IsMatch(name)) { why = "its name"; return FontClass.Display; }
+            // explicit words in the name ("Open Sans", "Noto Serif", "... Grotesk") are the designer's own statement, then the font's data,
+            // then well-known family names (Arial, Georgia ...) for fonts that carry no PANOSE / family class
+            bool serifWord = SerifWord.IsMatch(name);
+            if (SansWord.IsMatch(name) && !serifWord) { why = "its name"; return FontClass.Sans; }
+            if (serifWord) { why = "its name"; return FontClass.Serif; }
             if (kind == 2)
             {
-                if (serifStyle >= 11 && serifStyle <= 13 || serifStyle == 15) return FontClass.Sans;
-                if (serifStyle >= 2 && serifStyle <= 10 || serifStyle == 14) return FontClass.Serif;
+                if (serifStyle >= 11 && serifStyle <= 15) { why = "PANOSE: sans serif style"; return FontClass.Sans; }   // 1.4: 14 (flared, e.g. Candara / Optima) is a sans
+                if (serifStyle >= 2 && serifStyle <= 10) { why = "PANOSE: serif style"; return FontClass.Serif; }
             }
-            if (cls == 8) return FontClass.Sans;
-            if (cls >= 1 && cls <= 7) return FontClass.Serif;
+            if (cls == 8) { why = "OS/2 family class: sans serif"; return FontClass.Sans; }
+            if (cls >= 1 && cls <= 7) { why = "OS/2 family class: serif"; return FontClass.Serif; }
+            if (SansName.IsMatch(name)) { why = "its name"; return FontClass.Sans; }
+            if (SerifName.IsMatch(name)) { why = "its name"; return FontClass.Serif; }
+            why = "nothing in the font says";
             return FontClass.Other;
+        }
+        // 1.4: the category and where it came from, for the family page ("Sans serif - from PANOSE: sans serif style")
+        public static string ClassText(FontFace f)
+        {
+            if (f == null) return "-";
+            if (f.Class == FontClass.Other) return "Other - nothing in the font says what it is";
+            return ClassLabel(f.Class) + (string.IsNullOrEmpty(f.ClassWhy) ? "" : " - from " + f.ClassWhy);
         }
         public static string ClassLabel(FontClass c)
         {

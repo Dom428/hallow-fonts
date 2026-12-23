@@ -6,7 +6,8 @@
 #                        keep-newest, collections persistence, export, pipe / status (counts only, no paths); 1.2: variable
 #                        outlines (a made-up variable font + a Bahnschrift copy), axis sliders, character search, WOFF; 1.3: Preview (a folder of
 #                        font copies - nothing installed or registered, files not held open), ticks, drop-to-preview, the specimen PDF written to
-#                        the temp folder and read back (nothing is printed). Nothing real is installed,
+#                        the temp folder and read back (nothing is printed); 1.4: activation sets (loaded only in the fake store's log),
+#                        history + Undo (kept copies in the temp folder), the waterfall, categories, compare. Nothing real is installed,
 #                        removed or registered; no WM_FONTCHANGE is sent - every write goes to a fake store in %TEMP%.
 param([switch]$Tests)
 $ErrorActionPreference = 'Stop'

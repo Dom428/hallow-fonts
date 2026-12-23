@@ -24,6 +24,8 @@ namespace HallowFonts
             { "Compare", "right-left" }, { "Clear", "xmark" }, { "Back", "arrow-left" }, { "Copy", "copy" }, { "Copy character", "copy" }, { "Favourite", "star" },
             { "New collection", "plus" }, { "Add to collection", "layer-group" }, { "Open folder", "folder-open" }, { "Show file", "folder-open" }, { "Delete collection", "trash-can" },
             { "Preview a folder...", "folder-open" }, { "Add files...", "plus" }, { "Specimen PDF...", "file-export" }, { "Tick all not installed", "check" }, { "Untick all", "xmark" },   // 1.3
+            { "History", "clock-rotate-left" }, { "Undo", "rotate-left" }, { "Save as set...", "layer-group" }, { "New set...", "plus" }, { "Add folder...", "folder-open" },   // 1.4
+            { "Switch all off", "power-off" }, { "Clear history...", "broom" }, { "More", "ellipsis" }, { "Show all", "chevron-down" }, { "Show fewer", "chevron-right" },
         };
         static readonly string[][] Prefixes = { new[] { "Update", "download" }, new[] { "Remove ", "trash-can" }, new[] { "Install ", "download" } };   // 1.3: "Install 3 ticked..."
         public static string ForLabel(string label)

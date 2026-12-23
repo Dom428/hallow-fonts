@@ -1,13 +1,21 @@
-Hallow Fonts 1.3 - a better font manager for Windows 11
+Hallow Fonts 1.4 - a better font manager for Windows 11
 =====================================================
 
-WHAT'S NEW IN 1.3
-- Preview fonts that aren't installed: the new Preview tab shows every font file in a folder (or files you drop or pick), each
-  in its own font, and says whether it's installed already. Tick the ones you want and click Install - the usual install dialog
-  shows the steps first. Previewing never installs anything, and the files aren't kept open (you can move or delete them).
-- Drop to preview: switch it on (Preview tab or Settings) and fonts you drop on Hallow Fonts are previewed, not installed.
-- Specimen PDF: on a font's page, "Specimen PDF..." saves a specimen sheet (sizes, letters, text, every style, the characters)
-  as a PDF. Open it in any PDF viewer to print it.
+WHAT'S NEW IN 1.4
+- Activation sets (the Sets tab): keep a list of font files that aren't installed - a brand kit, a project's fonts - and switch
+  it on for this Windows session so every app can use them, then off again. Nothing is installed, copied or registered; Windows
+  forgets them when you sign out or restart. Make one with New set, or from Preview with "Save as set".
+- History and Undo (the clock at the top, or Ctrl+Z): every install and removal, with Undo. Before a font is removed Hallow Fonts
+  keeps a copy of it, so Undo can put it back even after the Recycle Bin is emptied (the newest 50 changes).
+- Size waterfall: a family's page shows your text from 8 to 96 pt.
+- Compare: the rows line up across fonts, pick the style each font shows, a "Lines" view (one line per font), and add fonts from
+  the Compare page itself.
+- Categories (serif, sans serif, monospaced, script, display, symbols) come from the font's own data first, the family page says
+  where from, and the filter chips show counts.
+- Ctrl+1 ... Ctrl+8 open the tabs.
+
+What's new in 1.3: preview fonts that aren't installed (a folder, or files you drop) and install only the ones you tick; drop to
+preview; save a specimen sheet of a family as a PDF.
 
 What's new in 1.2.1: closing the window could make the app crash and leave a crash report instead of quitting - fixed.
 
@@ -28,7 +36,7 @@ What it does
   recently installed.
 - A page per family: every style, all its characters (click one, copy it), designer, version, licence, embedding rights,
   file, supported scripts, variable axes.
-- Compare 2 to 4 fonts side by side.
+- Compare 2 to 4 fonts in your own text, side by side or one line each.
 - Install .ttf / .otf / .ttc files just for you - no admin: drop them on the window, use "Install fonts...", or open a font file
   with Hallow Fonts (Hallow Files: right-click > Install font).
 - Uninstall your own fonts (to the Recycle Bin). Fonts installed for everyone need an admin step you click yourself, and
@@ -36,6 +44,7 @@ What it does
 - Duplicates: the same font installed more than once - keep the newest, remove the rest.
 - Favourites and collections; export a family's files to a folder.
 - Preview font files that aren't installed, and install only the ones you tick; save a specimen sheet of a family as a PDF.
+- Activation sets: switch font files on for this session without installing them. History of installs and removals, with Undo.
 
 Light / dark follows Hallow (Settings > Look). Crash reports stay on this PC. Updates come from GitHub and ask first.
 

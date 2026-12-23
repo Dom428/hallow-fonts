@@ -24,14 +24,14 @@ using System.Windows.Threading;
 [assembly: AssemblyProduct("Hallow Fonts")]
 [assembly: AssemblyCompany("Hallow")]
 [assembly: AssemblyDescription("A better font manager: live previews, compare, install per user, duplicates")]
-[assembly: AssemblyVersion("1.3.0.0")]
-[assembly: AssemblyFileVersion("1.3.0.0")]
+[assembly: AssemblyVersion("1.4.0.0")]
+[assembly: AssemblyFileVersion("1.4.0.0")]
 
 namespace HallowFonts
 {
     public static class Program
     {
-        public const string Version = "1.3";
+        public const string Version = "1.4";
         [STAThread]
         public static int Main(string[] args)
         {
@@ -131,6 +131,7 @@ namespace HallowFonts
         public List<DupGroup> Dups = new List<DupGroup>();
         public CollectionStore Coll;
         public readonly List<string> Compare = new List<string>();
+        public readonly Dictionary<string, string> CompareStyle = new Dictionary<string, string>();   // 1.4: the style each compared family shows (normalised family -> style)
         public bool Loading, Busy; public DateTime? LastLoad;
         public bool Headless;              // tests: windows are built but never shown
         public FontPlan LastInstallPlan;   // what the install dialog was opened with
@@ -146,6 +147,8 @@ namespace HallowFonts
         {
             Current = this; Store = store; S = s ?? new FontsSettings(); S.Fix(); SnapMode = snap;
             Coll = snap ? new CollectionStore() : CollectionStore.Load(Paths.Collections);
+            Sets = snap ? new SetStore { Session = WinSession.Key() } : SetStore.Load(Paths.Sets, WinSession.Key());   // 1.4
+            Hist = snap ? new HistoryStore() : HistoryStore.Load(Paths.History, Paths.HistoryCopies);
             Launcher = Paths.TestMode || snap || store.IsFake ? (IAdminLauncher)new TestLauncher(() => { var f = store as FakeFontStore; return new FakeFontStore(f != null ? f.Root : Paths.FakeStore, f != null ? f.SystemDir : null) { Elevated = true }; }) : new ElevatedLauncher();
         }
         public void Start(List<string> files)
@@ -154,6 +157,7 @@ namespace HallowFonts
             Win = new MainWindow(this); Win.Show();
             var look = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) }; look.Tick += (s, e) => ApplyLook(false); look.Start();
             ShowCrashNotice();
+            if (Sets.ForgottenAtStart > 0 && Message == null) Message = (Sets.ForgottenAtStart == 1 ? "An activation set was" : Sets.ForgottenAtStart + " activation sets were") + " on before Windows was restarted or you signed out, so " + (Sets.ForgottenAtStart == 1 ? "it's" : "they're") + " off now. Switch " + (Sets.ForgottenAtStart == 1 ? "it" : "them") + " on again in Sets.";   // 1.4
             new Thread(() => LooseFonts.CleanCache()) { IsBackground = true, Name = "preview cache" }.Start();   // 1.3: last session's private preview copies
             Reload(() => { if (files != null && files.Count > 0) OpenInstall(files); });
             DateTime lastCheck;
@@ -207,11 +211,13 @@ namespace HallowFonts
         }
 
         // ================================================================ install / uninstall
-        public void OpenInstall(List<string> files)
+        public void OpenInstall(List<string> files) { OpenInstall(files, null); }
+        public void OpenInstall(List<string> files, string undoOf)
         {
             if (Win == null) return;
             Win.Bring();
             var plan = Planner.Install(Store, Cat, files); LastInstallPlan = plan;
+            if (undoOf != null) { plan.UndoOf = undoOf; plan.Title = "Undo a removal"; }   // 1.4: putting removed fonts back
             var d = new InstallDialog(this, plan);
             if (SnapMode || Headless) return;
             d.Owner = Win;
@@ -267,24 +273,95 @@ namespace HallowFonts
             if (Busy) { done("Hallow Fonts is still busy with the last change."); return; }
             Busy = true; Fire();
             var store = Store; var launcher = Launcher;
+            var id = History.NewId(DateTime.Now); var before = Cat; var root = SnapMode ? null : Hist.BackupRoot; Dictionary<string, string> kept = null;   // 1.4: history
             Action<string> finish = problem =>
             {
-                Busy = false; Count(plan);
+                Busy = false; Count(plan); Remember(plan, before, kept, id);
                 Fire(); done(problem); Reload(null);
             };
-            if (SnapMode) { finish(PlanRunner.Run(plan, store, adminConfirmed, launcher)); return; }
+            if (SnapMode) { kept = History.Prepare(plan, store, root, id); finish(PlanRunner.Run(plan, store, adminConfirmed, launcher)); return; }
             new Thread(() =>
             {
                 string problem;
-                try { problem = PlanRunner.Run(plan, store, adminConfirmed, launcher); } catch (Exception e) { problem = Crash.NoPaths(e.Message); }
+                try { kept = History.Prepare(plan, store, root, id); problem = PlanRunner.Run(plan, store, adminConfirmed, launcher); } catch (Exception e) { problem = Crash.NoPaths(e.Message); }
                 ui.BeginInvoke(new Action(() => finish(problem)));
             }) { IsBackground = true, Name = "font change" }.Start();
         }
         // tests: the same, on this thread
         public string RunNow(FontPlan plan, bool adminConfirmed)
         {
+            var id = History.NewId(DateTime.Now); var before = Cat;
+            var kept = History.Prepare(plan, Store, SnapMode ? null : Hist.BackupRoot, id);
             var p = PlanRunner.Run(plan, Store, adminConfirmed, Launcher);
-            Count(plan); LoadNow(); Fire(); return p;
+            Count(plan); Remember(plan, before, kept, id); LoadNow(); Fire(); return p;
+        }
+
+        // ================================================================ 1.4: history + undo
+        public HistoryStore Hist;
+        // writes down what a plan really did (an undo also marks the entry it undid); copies kept for steps that didn't happen are dropped
+        void Remember(FontPlan plan, LoadResult before, Dictionary<string, string> kept, string id)
+        {
+            kept = kept ?? new Dictionary<string, string>();
+            HistoryEntry e = null;
+            try { e = History.Record(plan, before, kept, id, DateTime.Now); } catch (Exception x) { Crash.Write(x, "history"); }
+            var used = new HashSet<string>(e == null ? new string[0] : e.Removed.Where(i => i.Backup != null).Select(i => i.Backup), StringComparer.OrdinalIgnoreCase);
+            foreach (var k in kept.Values.Where(v => !used.Contains(v))) { try { if (Hist.BackupRoot != null && History.InsideRoot(k, Hist.BackupRoot)) File.Delete(k); } catch { } }
+            if (e == null) { if (kept.Count > 0) Hist.DropBackups(new HistoryEntry { Id = id }); return; }
+            if (plan.UndoOf != null) { var o = Hist.Get(plan.UndoOf); if (o != null) { o.Undone = true; o.UndoneWhen = e.When; } }
+            Hist.Add(e);
+        }
+        public History.UndoPlan UndoFor(HistoryEntry e) { return History.Undo(e, Cat); }
+        // the newest change that can still be undone (Ctrl+Z)
+        public HistoryEntry LastUndoable() { return Hist.Entries.FirstOrDefault(e => !e.Undone && UndoFor(e).Any); }
+        public FontPlan UndoRemovePlan(HistoryEntry e, History.UndoPlan u)
+        {
+            var p = Planner.Uninstall(Store, Cat, u.ToRemove, "Undo: " + e.Title); p.UndoOf = e.Id; return p;
+        }
+        // undoing a removal: the usual install dialog for the kept copies (nothing happens until "Install for me")
+        public void UndoRestore(HistoryEntry e, History.UndoPlan u) { OpenInstall(u.ToRestore, e.Id); }
+
+        // ================================================================ 1.4: activation sets
+        public SetStore Sets;
+        class SetView { public List<SetCheck> Checks; public LoadResult With; public int Files; public bool Reading; }
+        readonly Dictionary<ActivationSet, SetView> setViews = new Dictionary<ActivationSet, SetView>();
+        // what each file in a set is (null while it's being read - the page shows "Reading...")
+        public List<SetCheck> ChecksFor(ActivationSet s)
+        {
+            if (s == null) return new List<SetCheck>();
+            SetView v; var cat = Cat;
+            if (setViews.TryGetValue(s, out v) && v.With == cat && v.Files == s.Files.Count && v.Checks != null) return v.Checks;
+            if (v != null && v.Reading) return null;
+            v = new SetView { With = cat, Files = s.Files.Count }; setViews[s] = v;
+            if (SnapMode || Headless) { v.Checks = Activation.Check(Store, cat, s); return v.Checks; }
+            v.Reading = true; var store = Store;
+            new Thread(() =>
+            {
+                List<SetCheck> r = null; try { r = Activation.Check(store, cat, s); } catch (Exception e) { Crash.Write(e, "sets"); }
+                ui.BeginInvoke(new Action(() => { v.Reading = false; v.Checks = r ?? new List<SetCheck>(); Fire(); }));
+            }) { IsBackground = true, Name = "read set" }.Start();
+            return null;
+        }
+        public bool SwitchingSet;
+        // on / off; done(problem or null). In the background except in --snap / tests.
+        public void SwitchSet(ActivationSet s, bool on, Action<string> done)
+        {
+            if (s == null || SwitchingSet) { if (done != null) done(s == null ? "No such set." : "Still switching the last set."); return; }
+            SwitchingSet = true; Fire();
+            var store = Store; var cat = Cat; var sets = Sets;
+            Func<string> work = () => { if (on) return Activation.SwitchOn(store, cat, sets, s); Activation.SwitchOff(store, sets, s); return null; };
+            Action<string> finish = p => { SwitchingSet = false; Fire(); if (done != null) done(p); };
+            if (SnapMode || Headless) { string p; try { p = work(); } catch (Exception e) { p = Crash.NoPaths(e.Message); } finish(p); return; }
+            new Thread(() =>
+            {
+                string p; try { p = work(); } catch (Exception e) { p = Crash.NoPaths(e.Message); }
+                ui.BeginInvoke(new Action(() => finish(p)));
+            }) { IsBackground = true, Name = "switch set" }.Start();
+        }
+        public void DeleteSet(ActivationSet s)
+        {
+            if (s == null) return;
+            if (s.On) Activation.SwitchOff(Store, Sets, s);
+            Sets.Sets.Remove(s); setViews.Remove(s); Sets.Save(); Fire();
         }
         void Count(FontPlan plan)
         {
@@ -326,7 +403,7 @@ namespace HallowFonts
             if (cmd == "quit") { if (Busy) return "error busy"; new Timer(_ => ui.BeginInvoke(new Action(Quit)), null, 300, Timeout.Infinite); return "ok"; }
             return "error unknown command";
         }
-        static readonly string[] Pages = { "fonts", "favourites", "recent", "duplicates", "compare", "preview", "settings" };
+        static readonly string[] Pages = { "fonts", "favourites", "recent", "duplicates", "compare", "preview", "sets", "history", "settings" };   // 1.4: sets, history
         // a page, or a font file (the install dialog opens a moment later, so the pipe answers at once)
         public string Open(string arg)
         {
@@ -344,13 +421,14 @@ namespace HallowFonts
         {
             Func<string, string, Dictionary<string, object>> it = (id, label) => new Dictionary<string, object> { { "id", id }, { "label", label } };
             return new List<object> { it("fonts", "All fonts"), it("favourites", "Favourites (" + Coll.Favourites.Count + ")"), it("duplicates", "Duplicates (" + Dups.Count + ")"),
+                it("sets", "Activation sets (" + Sets.OnCount + " on)"), it("history", "History"),   // 1.4
                 new Dictionary<string, object> { { "id", "-" } }, it("rescan", "Rescan"), it("settings", "Settings") };
         }
         public string Invoke(string id)
         {
             switch (id)
             {
-                case "fonts": case "favourites": case "recent": case "duplicates": case "compare": case "preview": case "settings": return Open(id);
+                case "fonts": case "favourites": case "recent": case "duplicates": case "compare": case "preview": case "sets": case "history": case "settings": return Open(id);
                 case "rescan": Reload(null); return null;
             }
             return "unknown item";
@@ -365,6 +443,7 @@ namespace HallowFonts
                 { "variableFamilies", fams.Count(g => g.Variable) }, { "recentlyInstalled", fams.Count(g => Catalog.Recent(g, Fmt.Now)) },
                 { "duplicateGroups", Dups.Count }, { "favourites", Coll.Favourites.Count }, { "collections", Coll.Collections.Count }, { "comparing", Compare.Count },
                 { "installedThisSession", Installs }, { "uninstalledThisSession", Uninstalls }, { "previewing", Loose.Files.Count },
+                { "sets", Sets.Sets.Count }, { "setsOn", Sets.OnCount }, { "historyEntries", Hist.Entries.Count },   // 1.4 (counts only)
                 { "loading", Loading }, { "busy", Busy },
                 { "look", Look.IsLight ? "light" : "dark" }, { "lastCrash", Crash.Last().HasValue ? Family.Time(Crash.Last().Value) : null } });
         }
@@ -377,9 +456,12 @@ namespace HallowFonts
         }
         public void WriteStatusNow() { Family.WriteStatus(StatusJson()); }
         public Action ShutdownApp; public bool Exiting { get { return exiting; } }   // 1.2.1: tests (closing the window without ending the test run)
+        // 1.4: "switch activation sets off when Hallow Fonts closes"
+        public int SetsOffForQuit() { if (!S.SetsOffOnQuit || Sets.OnCount == 0) return 0; try { return Activation.AllOff(Store, Sets); } catch { return 0; } }
         public void Quit()
         {
             if (exiting) return; exiting = true;
+            SetsOffForQuit();   // 1.4
             try { Family.WriteStatus(StatusJson()); } catch { }
             Family.Stopping = true;
             if (Win != null) { Win.ClosingForQuit = true; Win.Close(); }

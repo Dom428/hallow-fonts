@@ -47,6 +47,7 @@ namespace HallowFonts
     public class FontPlan
     {
         public string Title;
+        public string UndoOf;   // 1.4: the history entry this plan undoes (null for an ordinary change)
         public List<PlanStep> Steps = new List<PlanStep>();
         public List<FileVerdict> Files = new List<FileVerdict>();
         public List<string> Refused = new List<string>(), Notes = new List<string>();

@@ -61,6 +61,7 @@ namespace HallowFonts.Tests
                 PipeAndStatus();
                 Tests12.All(Ok, Inputs, NewStore);   // tests\FontsTests12.cs (1.2: variable axes, character search, WOFF, update text)
                 Tests13.All(Ok, Inputs, NewStore);   // tests\FontsTests13.cs (1.3: Preview - fonts that aren't installed - and the specimen PDF)
+                Tests14.All(Ok, Inputs, NewStore);   // tests\FontsTests14.cs (1.4: activation sets, history + Undo, waterfall, categories, compare)
                 CloseQuits();   // tests\QuitTests.cs (1.2.1: closing the window no longer crashes) - last: quitting stops the app's pipe
             }
             catch (Exception e) { fail++; Console.WriteLine("FAIL exception: " + e); }
@@ -72,7 +73,12 @@ namespace HallowFonts.Tests
         }
         static string In(string f) { return Path.Combine(Inputs, f); }
 
-        static void Cleanup()
+        static void Cleanup()   // waits a moment first: a status.json write started on a background thread can still be finishing
+        {
+            System.Threading.Thread.Sleep(600);
+            CleanupNow();
+        }
+        static void CleanupNow()
         {
             try
             {

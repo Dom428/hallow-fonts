@@ -33,6 +33,10 @@ namespace HallowFonts
         bool RemoveResource(string path);
         void BroadcastFontChange();
         bool IsElevated { get; }
+        // 1.4: activation sets - a font file loaded for this Windows session only (AddFontResourceEx: no copy, no registry value;
+        // Windows forgets it at sign-out / restart). Unload takes it out again.
+        bool LoadForSession(string path);
+        bool UnloadForSession(string path);
     }
 
     public static class FontKeys
@@ -141,6 +145,19 @@ namespace HallowFonts
             if (!writes) throw new InvalidOperationException("Font changes are switched off here.");
             IntPtr res; Native.SendMessageTimeout(new IntPtr(0xFFFF), 0x001D /*WM_FONTCHANGE*/, IntPtr.Zero, IntPtr.Zero, 0x0002 /*ABORTIFHUNG*/, 3000, out res);
         }
+        public bool LoadForSession(string path)
+        {
+            if (!writes) throw new InvalidOperationException("Font changes are switched off here (test mode, snapshots or read-only).");
+            if (!OpenType.IsFontExt(path) || !File.Exists(path)) throw new InvalidOperationException("Not a font file.");
+            return Native.AddFontResourceEx(path, 0, IntPtr.Zero) > 0;   // not FR_PRIVATE: every app in this session sees it
+        }
+        public bool UnloadForSession(string path)
+        {
+            if (!writes) throw new InvalidOperationException("Font changes are switched off here.");
+            bool any = false;
+            for (int i = 0; i < 16 && Native.RemoveFontResourceEx(path, 0, IntPtr.Zero); i++) any = true;   // loaded twice = removed twice
+            return any;
+        }
         public bool IsElevated
         {
             get { try { return new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator); } catch { return false; } }
@@ -229,6 +246,15 @@ namespace HallowFonts
         public bool RemoveResource(string path) { Note("RemoveFontResource " + Rel(path)); return true; }
         public void BroadcastFontChange() { Note("WM_FONTCHANGE"); }
         public bool IsElevated { get { return Elevated; } }
+        public readonly HashSet<string> SessionLoaded = new HashSet<string>(StringComparer.OrdinalIgnoreCase);   // 1.4: what "this session" has loaded
+        public bool FailLoad;                                                                                 // tests: Windows refuses
+        public bool LoadForSession(string path)
+        {
+            if (!OpenType.IsFontExt(path) || !File.Exists(path)) throw new InvalidOperationException("Not a font file.");
+            if (FailLoad) return false;
+            SessionLoaded.Add(Path.GetFullPath(path)); Note("AddFontResourceEx (this session) " + Rel(path)); return true;
+        }
+        public bool UnloadForSession(string path) { Note("RemoveFontResourceEx " + Rel(path)); return SessionLoaded.Remove(Path.GetFullPath(path)); }
         string Rel(string p) { return Inside(p) ? p.Substring(Root.Length).TrimStart('\\') : Path.GetFileName(p); }
     }
 
@@ -236,6 +262,9 @@ namespace HallowFonts
     {
         [DllImport("gdi32.dll", CharSet = CharSet.Unicode)] public static extern int AddFontResource(string file);
         [DllImport("gdi32.dll", CharSet = CharSet.Unicode)] public static extern bool RemoveFontResource(string file);
+        [DllImport("gdi32.dll", CharSet = CharSet.Unicode)] public static extern int AddFontResourceEx(string file, uint flags, IntPtr reserved);       // 1.4
+        [DllImport("gdi32.dll", CharSet = CharSet.Unicode)] public static extern bool RemoveFontResourceEx(string file, uint flags, IntPtr reserved);
+        [DllImport("kernel32.dll")] public static extern ulong GetTickCount64();
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr SendMessageTimeout(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam, int flags, int timeout, out IntPtr result);
         [DllImport("user32.dll")] public static extern bool SetProcessDpiAwarenessContext(IntPtr value);
     }

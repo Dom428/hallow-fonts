@@ -7,7 +7,8 @@
 #                        outlines (a made-up variable font + a Bahnschrift copy), axis sliders, character search, WOFF; 1.3: Preview (a folder of
 #                        font copies - nothing installed or registered, files not held open), ticks, drop-to-preview, the specimen PDF written to
 #                        the temp folder and read back (nothing is printed); 1.4: activation sets (loaded only in the fake store's log),
-#                        history + Undo (kept copies in the temp folder), the waterfall, categories, compare. Nothing real is installed,
+#                        history + Undo (kept copies in the temp folder), the waterfall, categories, compare; 1.5: Unicode blocks, identical files,
+#                        shared PostScript names. Nothing real is installed,
 #                        removed or registered; no WM_FONTCHANGE is sent - every write goes to a fake store in %TEMP%.
 param([switch]$Tests)
 $ErrorActionPreference = 'Stop'
@@ -15,7 +16,7 @@ $fw = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319"
 $wpf = "$fw\WPF"
 $src = Join-Path $PSScriptRoot 'src'
 $out = Join-Path $PSScriptRoot 'HallowFonts.exe'
-$refs = "$wpf\PresentationFramework.dll", "$wpf\PresentationCore.dll", "$wpf\WindowsBase.dll", "$fw\System.Xaml.dll",
+$refs = "$wpf\PresentationFramework.dll", "$wpf\PresentationCore.dll", "$wpf\WindowsBase.dll", "$wpf\UIAutomationProvider.dll", "$wpf\UIAutomationTypes.dll", "$fw\System.Xaml.dll",
     "$fw\System.Drawing.dll", "$fw\System.Windows.Forms.dll", "$fw\System.Runtime.Serialization.dll", "$fw\System.Core.dll", "$fw\Microsoft.CSharp.dll",
     "$fw\Microsoft.VisualBasic.dll", "$fw\System.IO.Compression.dll", "$fw\System.IO.Compression.FileSystem.dll", "$fw\System.Web.Extensions.dll"
 # app.manifest: per-monitor DPI aware v2, runs as the user (asInvoker) - only the admin step (removing a system font) asks for admin

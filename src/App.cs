@@ -24,14 +24,14 @@ using System.Windows.Threading;
 [assembly: AssemblyProduct("Hallow Fonts")]
 [assembly: AssemblyCompany("Hallow")]
 [assembly: AssemblyDescription("A better font manager: live previews, compare, install per user, duplicates")]
-[assembly: AssemblyVersion("1.4.0.0")]
-[assembly: AssemblyFileVersion("1.4.0.0")]
+[assembly: AssemblyVersion("1.5.0.0")]
+[assembly: AssemblyFileVersion("1.5.0.0")]
 
 namespace HallowFonts
 {
     public static class Program
     {
-        public const string Version = "1.4";
+        public const string Version = "1.5";
         [STAThread]
         public static int Main(string[] args)
         {
@@ -180,7 +180,7 @@ namespace HallowFonts
                 ui.BeginInvoke(new Action(() =>
                 {
                     Loading = false;
-                    if (r != null) { Cat = r; Dups = Duplicates.Find(r.Faces); LastLoad = DateTime.Now; lock (chars) chars.Clear(); if (Loose.Files.Count > 0) PlanLoose(); }
+                    if (r != null) { Cat = r; Dups = Duplicates.Find(r.Faces); LastLoad = DateTime.Now; DropSameFiles(); lock (chars) chars.Clear(); if (Loose.Files.Count > 0) PlanLoose(); }
                     if (err != null) Message = "Reading the fonts didn't finish: " + Crash.NoPaths(err);
                     Compare.RemoveAll(n => Find(n) == null);
                     Fire();
@@ -188,7 +188,25 @@ namespace HallowFonts
                 }));
             }) { IsBackground = true, Name = "read fonts" }.Start();
         }
-        public void LoadNow() { Cat = Catalog.Load(Store); Dups = Duplicates.Find(Cat.Faces); LastLoad = DateTime.Now; lock (chars) chars.Clear(); if (Loose.Files.Count > 0) PlanLoose(); }
+        public void LoadNow() { Cat = Catalog.Load(Store); Dups = Duplicates.Find(Cat.Faces); LastLoad = DateTime.Now; DropSameFiles(); lock (chars) chars.Clear(); if (Loose.Files.Count > 0) PlanLoose(); }
+        // 1.5: which font files are identical - read when the Duplicates page is first opened, in the background (Stop on the page); a new
+        // read of the fonts starts over
+        SameFileScan same; public Action SameFilesStep; public Action<SameFileScan> SameFilesHook;   // hook: tests
+        public SameFileScan SameFiles()
+        {
+            if (same != null) return same;
+            var scan = same = new SameFileScan(Cat.Faces); if (SameFilesHook != null) SameFilesHook(scan);
+            if (scan.Total == 0 || SnapMode || Headless) { scan.Run(null); return scan; }
+            new Thread(() =>
+            {
+                try { scan.Run(() => ui.BeginInvoke(new Action(() => { if (scan == same && !scan.Cancelled && !scan.Finished && SameFilesStep != null) SameFilesStep(); }))); } catch (Exception e) { Crash.Write(e, "identical files"); scan.Stop(); }
+                ui.BeginInvoke(new Action(() => { if (scan == same) { SameFilesStep = null; Fire(); } }));
+            }) { IsBackground = true, Name = "identical files" }.Start();
+            return scan;
+        }
+        public void DropSameFiles() { if (same != null) same.Stop(); same = null; SameFilesStep = null; }
+        // the tab's number: fonts installed twice - as the page shows them once the identical files are known
+        public int DupCount { get { return same == null || same.Groups.Count == 0 ? Dups.Count : DupReport.Make(Cat, Dups, same.Groups).Cards.Count(c => c.Kind != DupKind.SamePostScript); } }
         public FontGroup Find(string family) { return Cat.Families.FirstOrDefault(g => string.Equals(Catalog.Norm(g.Name), Catalog.Norm(family), StringComparison.Ordinal)); }
         public List<int> Characters(FontFace f)
         {
@@ -463,7 +481,7 @@ namespace HallowFonts
             if (exiting) return; exiting = true;
             SetsOffForQuit();   // 1.4
             try { Family.WriteStatus(StatusJson()); } catch { }
-            Family.Stopping = true;
+            DropSameFiles(); Family.Stopping = true;
             if (Win != null) { Win.ClosingForQuit = true; Win.Close(); }
             if (ShutdownApp != null) ShutdownApp(); else Application.Current.Shutdown();
         }

@@ -23,6 +23,7 @@ namespace HallowFonts
         public string Search = "", ClassFilter = "all", SourceFilter = "all"; public bool VariableOnly;
         public FontGroup Detail; public FontFace DetailFace; public int SelectedChar = -1; string detailBack = "fonts";
         public string CharQuery = "";            // 1.2: the character map's search
+        public int CharBlockAt = CharBlocks.None;   // 1.5: the Unicode block the map shows (where it starts)
         public double[] AxisValues; FontFace axisFace;   // 1.2: where the axis sliders are (user units, in fvar's axis order)
         public double? ForceWidth;               // --snap: the width the page is drawn at
         ItemsControl grid; int gridCols; TextBlock gridCount; TextBox searchBox;
@@ -79,7 +80,7 @@ namespace HallowFonts
             catch { return new List<string>(); }
         }
         public void Bring() { if (C.Headless || C.SnapMode) return; if (WindowState == System.Windows.WindowState.Minimized) WindowState = System.Windows.WindowState.Normal; Show(); Activate(); }
-        public void Go(string page) { if (page != "detail") { searchBox = null; } Page = page; Rebuild(); }
+        public void Go(string page) { if (page != "detail") { searchBox = null; } dupScroll = null; Page = page; Rebuild(); }
         public void GoCollection(string name) { CollectionName = name; Go("collection"); }
         void Refresh() { if (Page == "fonts" || Page == "favourites" || Page == "recent" || Page == "collection") { RebuildKeepSearchFocus(); } else Rebuild(); }
         void RebuildKeepSearchFocus()
@@ -141,18 +142,18 @@ namespace HallowFonts
             tabs.Children.Add(NavItem("fonts", "All fonts", vis.Count.ToString("N0", CultureInfo.InvariantCulture)));
             tabs.Children.Add(NavItem("favourites", "Favourites", vis.Count(f => C.Coll.IsFavourite(f.Name)).ToString()));
             tabs.Children.Add(NavItem("recent", "Recent", vis.Count(f => Catalog.Recent(f, Fmt.Now)).ToString()));
-            tabs.Children.Add(NavItem("duplicates", "Duplicates", C.Dups.Count.ToString()));
+            tabs.Children.Add(NavItem("duplicates", "Duplicates", C.DupCount.ToString()));
             tabs.Children.Add(NavItem("compare", "Compare", C.Compare.Count + "/4"));
             tabs.Children.Add(NavItem("preview", "Preview", C.Loose.Files.Count > 0 ? C.Loose.Files.Count.ToString("N0", CultureInfo.InvariantCulture) : null));   // 1.3
             tabs.Children.Add(NavItem("sets", "Sets", C.Sets.OnCount > 0 ? C.Sets.OnCount + " on" : C.Sets.Sets.Count > 0 ? C.Sets.Sets.Count.ToString() : null));   // 1.4
             tabs.Children.Add(CollectionsTab());
             Grid.SetColumn(tabs, 1); g.Children.Add(tabs);
             var right = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 14, 0), VerticalAlignment = VerticalAlignment.Center };
-            var hist = new ToggleButton { Content = "History", Tag = "icon", Style = Ui.St("Ghost"), Padding = new Thickness(9, 8, 9, 8), ToolTip = "History - what was installed and removed, with Undo (Ctrl+Z)", IsChecked = Page == "history", Margin = new Thickness(0, 0, 4, 0) };   // 1.4
+            var hist = new SwitchToggle { Content = "History", Tag = "icon", Style = Ui.St("Ghost"), Padding = new Thickness(9, 8, 9, 8), ToolTip = "History - what was installed and removed, with Undo (Ctrl+Z)", IsChecked = Page == "history", Margin = new Thickness(0, 0, 4, 0) };   // 1.4
             hist.Click += (s, e) => Go("history");
             System.Windows.Automation.AutomationProperties.SetName(hist, "History");
             right.Children.Add(hist);
-            var gear = new ToggleButton { Content = "Settings", Tag = "icon", Style = Ui.St("Ghost"), Padding = new Thickness(9, 8, 9, 8), ToolTip = "Settings", IsChecked = Page == "settings" };
+            var gear = new SwitchToggle { Content = "Settings", Tag = "icon", Style = Ui.St("Ghost"), Padding = new Thickness(9, 8, 9, 8), ToolTip = "Settings", IsChecked = Page == "settings" };
             gear.Click += (s, e) => Go("settings");
             System.Windows.Automation.AutomationProperties.SetName(gear, "Settings");
             right.Children.Add(gear);
@@ -163,7 +164,7 @@ namespace HallowFonts
         {
             var tb = new TextBlock(); tb.Inlines.Add(new System.Windows.Documents.Run(label));
             if (count != null) tb.Inlines.Add(new System.Windows.Documents.Run("  " + count) { FontWeight = FontWeights.Normal, Foreground = Ui.Res("Muted") });
-            var b = new ToggleButton { Content = tb, Style = Ui.St("Tab"), IsChecked = on };
+            var b = new SwitchToggle { Content = tb, Style = Ui.St("Tab"), IsChecked = on };
             System.Windows.Automation.AutomationProperties.SetName(b, label);
             return b;
         }
@@ -389,7 +390,7 @@ namespace HallowFonts
             var fav = C.Coll.IsFavourite(g.Name);
             var star = new Button { Content = "Favourite", Tag = "icon", Style = Ui.St("Flat"), Padding = new Thickness(6), ToolTip = fav ? "Remove from favourites" : "Add to favourites", Foreground = fav ? Accent.Brush : Ui.Res("Muted") };
             star.Click += (s, e) => { C.Coll.ToggleFavourite(g.Name); C.Fire(); if (C.SnapMode) return; RebuildKeepSearchFocus(); };
-            var cmp = new CheckBox { Style = Ui.St("Tick"), IsChecked = C.InCompare(g.Name), ToolTip = "Compare (up to 4)", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(2, 0, 0, 0) };
+            var cmp = new SwitchBox { Style = Ui.St("Tick"), IsChecked = C.InCompare(g.Name), ToolTip = "Compare (up to 4)", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(2, 0, 0, 0) };
             cmp.Click += (s, e) => { var err = C.ToggleCompare(g.Name); if (err != null) { cmp.IsChecked = false; C.Say(err); } };
             DockPanel.SetDock(cmp, Dock.Right); top.Children.Add(cmp);
             DockPanel.SetDock(star, Dock.Right); top.Children.Add(star);
@@ -425,7 +426,7 @@ namespace HallowFonts
         public void OpenDetail(FontGroup g)
         {
             if (Page != "detail") detailBack = Page;
-            Detail = g; DetailFace = g.Main; SelectedChar = -1; CharQuery = ""; AxisValues = null; axisFace = null; Page = "detail"; searchBox = null; Rebuild();
+            Detail = g; DetailFace = g.Main; SelectedChar = -1; CharQuery = ""; CharBlockAt = CharBlocks.None; AxisValues = null; axisFace = null; Page = "detail"; searchBox = null; Rebuild();
         }
         // --snap / tests: put the axis sliders somewhere (user units, in the font's axis order)
         public void SetAxes(double[] values) { axisFace = DetailFace ?? (Detail == null ? null : Detail.Main); AxisValues = values; Rebuild(); }
@@ -618,21 +619,41 @@ namespace HallowFonts
             var mag = Bits.Ic("magnifying-glass", 13, Ui.Res("Muted")); mag.HorizontalAlignment = HorizontalAlignment.Left; mag.Margin = new Thickness(12, 0, 0, 0); mag.IsHitTestVisible = false; fg.Children.Add(mag);
             var ph = Bits.Muted("Find a character"); ph.Margin = new Thickness(36, 0, 0, 0); ph.IsHitTestVisible = false; ph.FontSize = 13; ph.VerticalAlignment = VerticalAlignment.Center; ph.Visibility = CharQuery.Length == 0 ? Visibility.Visible : Visibility.Collapsed; fg.Children.Add(ph);
             find.TextChanged += (s, e) => ph.Visibility = find.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
-            DockPanel.SetDock(fg, Dock.Right); hdr.Children.Add(fg); hdr.Children.Add(title);
+            DockPanel.SetDock(fg, Dock.Right); hdr.Children.Add(fg);
+            // 1.5: jump to a Unicode block - only the ones this style has characters in; the search then looks inside it
+            var blocks = CharBlocks.Covered(all);
+            if (!blocks.Any(b => b.First == CharBlockAt)) CharBlockAt = CharBlocks.None;   // another style without that block
+            var pick = new ComboBox { Style = Ui.St("Combo"), Width = 230, VerticalAlignment = VerticalAlignment.Center, ToolTip = "Jump to a Unicode block (only the ones this style has)" };
+            System.Windows.Automation.AutomationProperties.SetName(pick, "Unicode block");
+            pick.Items.Add("All blocks  (" + all.Count.ToString("N0", CultureInfo.InvariantCulture) + ")");
+            foreach (var b in blocks) pick.Items.Add(b);
+            pick.SelectedIndex = 1 + blocks.FindIndex(b => b.First == CharBlockAt);
+            BlockPicker = pick;
+            DockPanel.SetDock(pick, Dock.Right); hdr.Children.Add(pick); hdr.Children.Add(title);
             sp.Children.Add(hdr);
             var host = new ContentControl(); sp.Children.Add(host);
             Action fill = () =>
             {
-                var chars = CharSearch.Find(all, CharQuery);
-                title.Text = "CHARACTERS - " + (CharQuery.Trim().Length > 0 ? chars.Count.ToString("N0", CultureInfo.InvariantCulture) + " OF " : "") + all.Count.ToString("N0", CultureInfo.InvariantCulture) + " IN " + (f.Style ?? "").ToUpperInvariant();
+                var block = pick.SelectedItem as CharBlock;
+                var chars = CharSearch.Find(CharBlocks.In(all, CharBlockAt), CharQuery);
+                title.Text = "CHARACTERS - " + (CharQuery.Trim().Length > 0 || block != null ? chars.Count.ToString("N0", CultureInfo.InvariantCulture) + " OF " : "") + all.Count.ToString("N0", CultureInfo.InvariantCulture) + " IN " + (f.Style ?? "").ToUpperInvariant();
                 LastCharMatches = chars;
+                int elsewhere = chars.Count == 0 && block != null ? CharSearch.Find(all, CharQuery).Count : 0;
+                if (elsewhere > 0)   // 1.5: nothing in this block, but there is in others
+                {
+                    var no = new StackPanel(); no.Children.Add(Bits.Wrap("Nothing in " + block.Name + " matches \"" + CharQuery.Trim() + "\", but " + Fmt.Count(elsewhere, "character") + " in other blocks " + (elsewhere == 1 ? "does." : "do."), "Muted"));
+                    var wide = Ui.Ghost("Search all blocks", null, () => pick.SelectedIndex = 0); wide.HorizontalAlignment = HorizontalAlignment.Left; wide.Margin = new Thickness(0, 8, 0, 0); no.Children.Add(wide);
+                    host.Content = no; return;
+                }
                 if (chars.Count == 0) { host.Content = Bits.Wrap("No character here matches \"" + CharQuery.Trim() + "\". Try the character itself, a code like U+20AC" + (CharSearch.NamesAvailable ? ", or a word of its name." : " (character names aren't available on this PC)."), "Muted"); return; }
                 host.Content = CharGrid(f, chars, wAll);
             };
             find.TextChanged += (s, e) => { CharQuery = find.Text; fill(); };
+            pick.SelectionChanged += (s, e) => { var b = pick.SelectedItem as CharBlock; CharBlockAt = b == null ? CharBlocks.None : b.First; fill(); };
             fill();
             return Bits.Card(sp, new Thickness(16, 12, 16, 14));
         }
+        public ComboBox BlockPicker;       // tests
         public List<int> LastCharMatches;   // tests: what the map shows now
         UIElement CharGrid(FontFace f, List<int> chars, double wAll)
         {
@@ -821,7 +842,7 @@ namespace HallowFonts
         FrameworkElement LooseRow(LooseSet set, FileVerdict v, double size, string sample)
         {
             var dp = new DockPanel();
-            var tick = new CheckBox { Style = Ui.St("Tick"), IsChecked = v.WillInstall && set.Ticked.Contains(v.Source), IsEnabled = v.WillInstall, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0),
+            var tick = new SwitchBox { Style = Ui.St("Tick"), IsChecked = v.WillInstall && set.Ticked.Contains(v.Source), IsEnabled = v.WillInstall, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0),
                 ToolTip = v.WillInstall ? "Tick to install it" : "Nothing to install" };
             tick.Click += (s, e) => { if (tick.IsChecked == true) set.Ticked.Add(v.Source); else set.Ticked.Remove(v.Source); UpdatePreviewInstall(); };
             DockPanel.SetDock(tick, Dock.Left); dp.Children.Add(tick);
@@ -895,62 +916,7 @@ namespace HallowFonts
             finally { Mouse.OverrideCursor = null; }
         }
 
-        // ================================================================ duplicates
-        UIElement DuplicatesPage()
-        {
-            var dock = new DockPanel { Margin = new Thickness(24, 18, 24, 0) };
-            var dups = C.Dups;
-            var olderUser = dups.SelectMany(d => d.Older).Where(f => f.Source == FontSource.User).ToList();
-            var olderSys = dups.SelectMany(d => d.Older).Where(f => f.Source == FontSource.System).ToList();
-            var sysRemovable = olderSys.Where(f => !Protected.IsCore(f)).ToList(); int sysCore = olderSys.Count - sysRemovable.Count;
-            Button rmUser = null, rmAdmin = null;
-            if (olderUser.Count > 0) rmUser = Bits.Accent("Remove older copies", "Your own older copies go to the Recycle Bin (no admin)", () =>
-            {
-                var plan = Planner.Uninstall(C.Store, C.Cat, olderUser.Where(f => !dups.Any(d => string.Equals(d.Keep.File, f.File, StringComparison.OrdinalIgnoreCase))), "Remove older copies");
-                AskAndRun(plan, Fmt.Count(olderUser.Count, "older copy"));
-            });
-            if (sysRemovable.Count > 0) rmAdmin = Ui.Btn("Remove with admin...", "Older SYSTEM copies need admin rights - Windows will ask", () =>
-            {
-                var plan = Planner.Uninstall(C.Store, C.Cat, sysRemovable.Where(f => !dups.Any(d => string.Equals(d.Keep.File, f.File, StringComparison.OrdinalIgnoreCase))), "Remove older system copies");
-                AskAndRun(plan, Fmt.Count(sysRemovable.Count, "older system copy"));
-            });
-            var sub = dups.Count == 0 ? "No font is installed twice." : Fmt.Count(dups.Count, "font") + " installed more than once (same family and style in different files). The newest version is kept; " +
-                (olderUser.Count > 0 ? Fmt.Count(olderUser.Count, "older copy") + " of yours can go without admin" : "none of the older copies are yours") + (sysRemovable.Count > 0 ? ", " + sysRemovable.Count + " older system " + (sysRemovable.Count == 1 ? "copy needs" : "copies need") + " the admin step" : "") + (sysCore > 0 ? ", " + sysCore + " " + (sysCore == 1 ? "is one" : "are") + " of Windows' own fonts and stay" + (sysCore == 1 ? "s" : "") : "") + ".";
-            var head = Bits.Header("Duplicates", sub, rmAdmin, rmUser); DockPanel.SetDock(head, Dock.Top); dock.Children.Add(head);
-            var sp = new StackPanel { Margin = new Thickness(0, 0, 14, 20) };
-            if (dups.Count == 0)
-            {
-                var ic = Bits.Ic("circle-check", 34, Pal.B("#6ED28C")); ic.HorizontalAlignment = HorizontalAlignment.Center; ic.Margin = new Thickness(0, 30, 0, 10); sp.Children.Add(ic);
-                var t = Bits.Muted("Every font is installed once."); t.HorizontalAlignment = HorizontalAlignment.Center; sp.Children.Add(t);
-            }
-            foreach (var d in dups)
-            {
-                var gsp = new StackPanel();
-                var top = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
-                var cnt = Bits.Muted(Fmt.Count(d.Copies.Count, "copy")); DockPanel.SetDock(cnt, Dock.Right); top.Children.Add(cnt);
-                var nm = Bits.T(d.Family + " " + d.Style, 13.5, "Text", FontWeights.SemiBold); nm.Cursor = Cursors.Hand;
-                var fam = C.Find(d.Family); if (fam != null) nm.MouseLeftButtonUp += (s, e) => OpenDetail(fam);
-                top.Children.Add(nm);
-                gsp.Children.Add(top);
-                var hdrRow = DupRow(Bits.Muted("FILE"), Bits.Muted("VERSION"), Bits.Muted("WHERE"), Bits.Muted("ADDED"), Bits.Muted("SIZE"), Bits.Muted(""));
-                gsp.Children.Add(hdrRow);
-                for (int i = 0; i < d.Copies.Count; i++)
-                {
-                    var f = d.Copies[i];
-                    UIElement state = i == 0 ? (UIElement)Bits.Chip(d.Copies.Skip(1).Any(x => x.Version < f.Version) ? "Keep - newest" : "Keep", "#6ED28C", "#6ED28C", 0x26)
-                        : Protected.IsCore(f) ? Bits.Chip("Windows' own - kept", "#8F88A0", "#8F88A0", 0x26)
-                        : f.Source == FontSource.System ? (UIElement)Bits.Chip("Older - needs admin", "#FFB060", "#E0A030", 0x26) : Bits.AccentChip("Older - can go");
-                    var fileT = Bits.T(f.FileName, 12, "Text", FontWeights.Normal); fileT.ToolTip = f.File;
-                    gsp.Children.Add(DupRow(fileT, Bits.T(Fmt.Num(f.Version), 12, "Text", FontWeights.Normal),
-                        Bits.T(f.Source == FontSource.User ? "Per-user" : "System", 12, "Text", FontWeights.Normal), Bits.T(Fmt.Date(f.Added), 12, "Text", FontWeights.Normal),
-                        Bits.T(Fmt.Size(f.Size), 12, "Text", FontWeights.Normal), state));
-                }
-                var card = Bits.Card(gsp, new Thickness(16, 12, 16, 12)); card.Margin = new Thickness(0, 0, 0, 10);
-                sp.Children.Add(card);
-            }
-            dock.Children.Add(new ScrollViewer { Content = sp, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false, Margin = new Thickness(0, 0, -14, 0) });
-            return dock;
-        }
+        // ================================================================ duplicates: MainWindow15.cs (1.5: identical files, same PostScript name)
         static Grid DupRow(params UIElement[] cells)
         {
             var g = new Grid { Margin = new Thickness(0, 2, 0, 2), MinHeight = 24 };

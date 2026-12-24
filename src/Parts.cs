@@ -175,7 +175,7 @@ namespace HallowFonts
         public static Button Accent(string label, string tip, Action click) { var b = Ui.Btn(label, tip, click); b.Style = Ui.St("Accent"); return b; }
         public static ToggleButton ChipBtn(string label, bool on, Action click)
         {
-            var b = new ToggleButton { Content = label, Style = Ui.St("Pill"), IsChecked = on, Margin = new Thickness(0, 0, 6, 6), Padding = new Thickness(12, 5, 12, 5) };
+            var b = new SwitchToggle { Content = label, Style = Ui.St("Pill"), IsChecked = on, Margin = new Thickness(0, 0, 6, 6), Padding = new Thickness(12, 5, 12, 5) };
             b.Click += (s, e) => click();
             return b;
         }

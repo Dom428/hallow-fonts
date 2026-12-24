@@ -79,7 +79,8 @@ namespace HallowFonts
                 {
                     var data = (kv.Value ?? "").Trim(); if (data.Length == 0) continue;
                     string path;
-                    try { path = Path.IsPathRooted(data) ? data : Path.Combine(dir, data); } catch { continue; }
+                    // 1.5: the full path, so one file spelled two ways ("C:/Windows/...") is never listed as its own duplicate
+                    try { path = Path.GetFullPath(Path.IsPathRooted(data) ? data : Path.Combine(dir, data)); } catch { continue; }
                     files.Add(new KeyValuePair<string, string>(path, kv.Key));
                 }
                 foreach (var f in store.ListDir(src))

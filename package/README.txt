@@ -1,7 +1,15 @@
-Hallow Fonts 1.4 - a better font manager for Windows 11
+Hallow Fonts 1.5 - a better font manager for Windows 11
 =====================================================
 
-WHAT'S NEW IN 1.4
+WHAT'S NEW IN 1.5
+- Character map: jump to a Unicode block (Greek, Cyrillic, Currency Symbols ...). The list has only the blocks the font covers, with
+  how many characters it has in each, and the search works inside the one you pick.
+- Duplicates now also finds identical files, whatever they're called (compared byte for byte in the background - you can stop it), and
+  shows fonts from different families that share a PostScript name (for information only - nothing is suggested for removal).
+- Every duplicate group says why it's listed. Removing works as before: it asks first, Windows' own fonts are kept, and Undo works.
+- Switches, tabs and option buttons work for screen readers and other accessibility tools.
+
+What's new in 1.4:
 - Activation sets (the Sets tab): keep a list of font files that aren't installed - a brand kit, a project's fonts - and switch
   it on for this Windows session so every app can use them, then off again. Nothing is installed, copied or registered; Windows
   forgets them when you sign out or restart. Make one with New set, or from Preview with "Save as set".
@@ -41,7 +49,7 @@ What it does
   with Hallow Fonts (Hallow Files: right-click > Install font).
 - Uninstall your own fonts (to the Recycle Bin). Fonts installed for everyone need an admin step you click yourself, and
   Windows' own fonts (Segoe UI, Arial, Calibri, Consolas ...) are never removed.
-- Duplicates: the same font installed more than once - keep the newest, remove the rest.
+- Duplicates: the same font installed more than once, or identical files - keep the newest, remove the rest.
 - Favourites and collections; export a family's files to a folder.
 - Preview font files that aren't installed, and install only the ones you tick; save a specimen sheet of a family as a PDF.
 - Activation sets: switch font files on for this session without installing them. History of installs and removals, with Undo.

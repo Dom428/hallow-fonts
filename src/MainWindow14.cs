@@ -266,7 +266,7 @@ namespace HallowFonts
             var top = new DockPanel();
             var more = Ui.IconBtn("More", "Rename, tidy up or delete this set", null); more.VerticalAlignment = VerticalAlignment.Top; more.Click += (o, e) => SetMenu(more, s);
             DockPanel.SetDock(more, Dock.Right); top.Children.Add(more);
-            var sw = new CheckBox { Style = Ui.St("Switch"), IsChecked = s.On, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(12, 4, 8, 0), IsEnabled = !C.SwitchingSet && s.Files.Count > 0,
+            var sw = new SwitchBox { Style = Ui.St("Switch"), IsChecked = s.On, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(12, 4, 8, 0), IsEnabled = !C.SwitchingSet && s.Files.Count > 0,
                 Content = new TextBlock { Text = s.On ? "On" : "Off", FontWeight = FontWeights.SemiBold }, ToolTip = s.On ? "Switch off: unload these fonts" : "Switch on for this session (nothing is installed)" };
             sw.Click += (o, e) => ToggleSet(s, sw.IsChecked == true);
             SetSwitches[s.Name] = sw;

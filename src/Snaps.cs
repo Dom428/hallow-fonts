@@ -24,6 +24,7 @@ namespace HallowFonts
         static readonly object[][] UserFiles = {
             new object[] { "Gabriola.ttf", "Gabriola.ttf", 2 }, new object[] { "Inkfree.ttf", "Inkfree.ttf", 9 }, new object[] { "sylfaen.ttf", "sylfaen.ttf", 75 },
             new object[] { "georgia.ttf", "georgia-2016.ttf", 400 }, new object[] { "verdana.ttf", "Verdana Regular.ttf", 120 }, new object[] { "arial.ttf", "arial-copy.ttf", 1 },
+            new object[] { "impact.ttf", "Brand Headline.ttf", 60 },
         };
         public static string NewSource { get { return Path.Combine(WinFonts, "lucon.ttf"); } }
         public static string WinFonts { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Fonts"); } }
@@ -41,13 +42,39 @@ namespace HallowFonts
             {
                 var src = Path.Combine(WinFonts, (string)u[0]); if (!File.Exists(src)) continue;
                 var dst = Path.Combine(st.UserDir, (string)u[1]);
-                if (!File.Exists(dst)) File.Copy(src, dst);
+                if (!File.Exists(dst))
+                {
+                    // 1.5: an older Georgia, and a font renamed without changing its PostScript name (both made here, in the temp folder)
+                    if ((string)u[1] == "georgia-2016.ttf") File.WriteAllBytes(dst, WithNames(File.ReadAllBytes(src), new Dictionary<int, string> { { 5, "Version 4.10" } }));
+                    else if ((string)u[1] == "Brand Headline.ttf") File.WriteAllBytes(dst, WithNames(File.ReadAllBytes(src), new Dictionary<int, string> { { 1, "Brand Headline" }, { 4, "Brand Headline" }, { 16, "Brand Headline" } }));
+                    else File.Copy(src, dst);
+                }
                 File.SetAttributes(dst, FileAttributes.Normal);
                 st.AddedOverride[dst] = Today.AddDays(-(int)u[2]);
                 try { st.Reg["HKCU"][Planner.RegName(OpenType.Read(dst), dst)] = dst; } catch { }
             }
             st.SaveReg();
             return st;
+        }
+        // 1.5: a font with some of its names changed (Windows ones; id -> text): a new name table is put at the end of the file
+        public static byte[] WithNames(byte[] font, Dictionary<int, string> names)
+        {
+            Func<int, int> u16 = o => (font[o] << 8) | font[o + 1]; Func<int, int> u32 = o => (u16(o) << 16) | u16(o + 2);
+            Action<byte[], int, int> put16 = (b, o, v) => { b[o] = (byte)(v >> 8); b[o + 1] = (byte)v; };
+            int rec = -1; for (int i = 0; i < u16(4); i++) if (System.Text.Encoding.ASCII.GetString(font, 12 + 16 * i, 4) == "name") rec = 12 + 16 * i;
+            int off = u32(rec + 8), len = u32(rec + 12);
+            var table = font.Skip(off).Take(len).ToList(); int strings = u16(off + 4);
+            for (int i = 0; i < u16(off + 2); i++)
+            {
+                int r = 6 + 12 * i; string text; if (u16(off + r) != 3 || !names.TryGetValue(u16(off + r + 6), out text)) continue;
+                var t = System.Text.Encoding.BigEndianUnicode.GetBytes(text); var head = new byte[4]; put16(head, 0, t.Length); put16(head, 2, table.Count - strings);
+                for (int k = 0; k < 4; k++) table[r + 8 + k] = head[k];
+                table.AddRange(t);
+            }
+            var all = font.ToList(); while (all.Count % 4 != 0) all.Add(0);
+            int at = all.Count; all.AddRange(table); var res = all.ToArray();
+            put16(res, rec + 8, at >> 16); put16(res, rec + 10, at & 0xFFFF); put16(res, rec + 12, table.Count >> 16); put16(res, rec + 14, table.Count & 0xFFFF);
+            return res;
         }
         public static void Fill(Controller c)
         {
@@ -122,6 +149,15 @@ namespace HallowFonts
                     }
                     Make(root, wide, out c, out w); w.Go("compare"); Save(w, dir, "compare-" + tag, wide, h);
                     Make(root, wide, out c, out w); w.Go("duplicates"); Save(w, dir, "duplicates-" + tag, wide, h);
+                    // 1.5: the whole Duplicates page; the character map jumped to a block, a search inside a block, one that's only elsewhere
+                    Make(root, wide, out c, out w); w.Go("duplicates"); Save(w, dir, "duplicates15-full-" + tag, wide, 0);
+                    Make(root, wide, out c, out w); c.SameFilesHook = x => x.Open = p => { if (p.IndexOf("verdana", StringComparison.OrdinalIgnoreCase) < 0) x.Stop(); return File.OpenRead(p); }; w.Go("duplicates"); Save(w, dir, "duplicates15-stopped-" + tag, wide, h);
+                    Make(root, wide, out c, out w); w.OpenDetail(c.Find("Georgia")); w.CharBlockAt = 0x0370; Save(w, dir, "detail15-block-" + tag, wide, 0);
+                    if (wide == 1240)
+                    {
+                        Make(root, wide, out c, out w); w.OpenDetail(c.Find("Georgia")); w.CharBlockAt = 0x0400; w.CharQuery = "U+041"; Save(w, dir, "detail15-block-search-" + tag, wide, 0);
+                        Make(root, wide, out c, out w); w.OpenDetail(c.Find("Georgia")); w.CharBlockAt = 0x0400; w.CharQuery = "U+20AC"; Save(w, dir, "detail15-block-elsewhere-" + tag, wide, 0);
+                    }
                     if (wide == 1240)
                     {
                         Make(root, wide, out c, out w); c.Compare.Clear(); w.Go("compare"); Save(w, dir, "compare-empty-" + tag, wide, h);

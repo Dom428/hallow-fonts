@@ -1,6 +1,11 @@
 # Hallow Fonts roadmap
 
-## 1.4 (this release)
+## 1.5 (this release)
+- Character map: jump to a Unicode block - only the blocks the style covers, with counts; the search works inside it.
+- Duplicates: identical files under different names (same size, then SHA-256; in the background, with Stop), and fonts with the same PostScript name in different families (information only). Every group says why it's listed.
+- Switches, tabs and option buttons work for screen readers and other accessibility tools.
+
+## 1.4
 - Activation sets: a set of font files switched on for this Windows session (`AddFontResourceEx`, not `FR_PRIVATE`, so every app sees them) and off again, without installing; sets that were on in an earlier session show as off. Made with New set or Preview > Save as set.
 - History with Undo: every install and removal; removed fonts come back from a copy Hallow Fonts keeps (the file still goes to the Recycle Bin). Ctrl+Z undoes the newest change.
 - A size waterfall (8-96 pt) on the family page.
@@ -35,10 +40,10 @@
 
 ## Next
 - **Variable fonts:** (1.2 has the sliders and named styles on the family page.) Draw CFF2 outlines between named styles; kerning (`GPOS` + `HVAR`) in the slider preview; the sliders for the character map's big glyph too.
-- **Character map:** (1.2 searches by character, code and name.) Jump to a script or Unicode block, and see the glyph names and OpenType features (`GSUB` / `GPOS` feature list) a face has.
+- **Character map:** (1.2 searches by character, code and name; 1.5 jumps to a Unicode block.) See the glyph names and OpenType features (`GSUB` / `GPOS` feature list) a face has.
 - ~~**Fonts that aren't installed:** a "Preview a folder" view of font files, with install for the ones you tick. Also a drop-to-preview mode that installs nothing.~~ (done in 1.3)
 - ~~**Activation sets:** turn a set of fonts on or off for this session.~~ (done in 1.4 as sets of font files, loaded for the session without `FR_PRIVATE`; still open: switching a set back on by itself after a restart, and sets that follow a folder as it changes)
-- **More duplicate checks:** fonts with the same PostScript name but different family names, and checksum-identical files under different names.
+- ~~**More duplicate checks:** fonts with the same PostScript name but different family names, and checksum-identical files under different names.~~ (done in 1.5)
 - **More metadata:** WOFF2 (needs a Brotli decoder - only if one can be written small and safe, since no libraries are added); the `STAT` table for better style names; `meta` / `OS/2` code page ranges; a licence summary for open licences (OFL, Apache).
 - ~~**Restore:** a history of what Hallow Fonts installed or removed, with Undo.~~ (done in 1.4; Undo uses a copy Hallow Fonts keeps rather than reaching into the Recycle Bin, so it still works once the bin is emptied)
 - **Hallow integration:** ~~Hub tile counts~~ (done, Hub has a Fonts card); still open: the Files right-click "Install font" / "Preview in Hallow Fonts"; Setup's optional app list. See the README.

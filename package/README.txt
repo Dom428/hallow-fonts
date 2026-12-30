@@ -1,7 +1,16 @@
-Hallow Fonts 1.5 - a better font manager for Windows 11
+Hallow Fonts 1.6 - a better font manager for Windows 11
 =====================================================
 
-WHAT'S NEW IN 1.5
+WHAT'S NEW IN 1.6
+- A family's page lists the font's OpenType features in plain words (small caps, old-style numbers, fractions, stylistic sets ...) with
+  switches that show them in a live preview. The ones that can't be shown are listed, and it says so.
+- Character map: see a glyph's name in the font, and search by it (Aacute, uni20B4). Many fonts leave the names out; then you see
+  the glyph's number.
+- The licence in short: says when a font names the SIL Open Font License or the Apache License, otherwise to ask the maker. A pointer,
+  not legal advice.
+- The scripts and code pages the font says it was made for.
+
+What's new in 1.5:
 - Character map: jump to a Unicode block (Greek, Cyrillic, Currency Symbols ...). The list has only the blocks the font covers, with
   how many characters it has in each, and the search works inside the one you pick.
 - Duplicates now also finds identical files, whatever they're called (compared byte for byte in the background - you can stop it), and

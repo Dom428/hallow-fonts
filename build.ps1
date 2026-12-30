@@ -8,7 +8,8 @@
 #                        font copies - nothing installed or registered, files not held open), ticks, drop-to-preview, the specimen PDF written to
 #                        the temp folder and read back (nothing is printed); 1.4: activation sets (loaded only in the fake store's log),
 #                        history + Undo (kept copies in the temp folder), the waterfall, categories, compare; 1.5: Unicode blocks, identical files,
-#                        shared PostScript names. Nothing real is installed,
+#                        shared PostScript names; 1.6: OpenType features, glyph names, licence summary, code pages - with
+#                        damaged and hostile font tables. Nothing real is installed,
 #                        removed or registered; no WM_FONTCHANGE is sent - every write goes to a fake store in %TEMP%.
 param([switch]$Tests)
 $ErrorActionPreference = 'Stop'

@@ -2,6 +2,24 @@
 
 A better font manager for Windows 11, and part of the Hallow family. It lists every installed font as families with their styles, in a fast grid of live previews. You can compare fonts, install them just for you with no admin, and clean out duplicates.
 
+## What's new in 1.6
+
+- **OpenType features on a family's page.** A new card lists what the chosen style has (the feature lists of its `GSUB` and `GPOS`
+  tables) in plain words: Small caps, Old-style numbers, Fractions, Decorative ligatures, and stylistic sets with their own names when
+  the font gives them. Each one Windows' text drawing (WPF's `Typography`) supports is a **switch** that changes the live preview next
+  to it; ones that can't be combined take turns, and **Reset** goes back to the font's defaults. The rest are listed and it says so:
+  those that can't be shown here (character variants, for example), and those used automatically where the text needs them.
+- **Glyph names in the character map.** The selected character shows its glyph's name in the font and its number (`Aacute`, no. 3), and
+  the search finds glyph names too (`Aacute`, `uni20B4`, or how they start). Names come from the `post` table (formats 1 and 2) or a
+  PostScript font's `CFF` charset. Many fonts, most of Windows' own among them, leave the names out - then only the number is shown.
+- **The licence in short.** The family page says when a font names the SIL Open Font License or the Apache License and what that
+  generally means; for anything else it says to ask the maker. It's a pointer, not legal advice: a font that says "not under the OFL",
+  names two licences or adds conditions is never called open.
+- **Made for / Code pages:** the scripts and code pages the font's OS/2 table says it was made for, next to the scripts it really has
+  characters for.
+- All of this is read when a family's page is opened, never for the grid. Font files aren't trusted: every offset and count is checked
+  and there's a limit on everything. A damaged character map that repeats its ranges can no longer hang the page.
+
 ## What's new in 1.5
 
 - **Character map: jump to a Unicode block.** A picker next to the search lists only the blocks the chosen style has characters in,
@@ -116,8 +134,9 @@ A better font manager for Windows 11, and part of the Hallow family. It lists ev
   - Also filter by variable fonts, per-user or system, and recently installed (the last 30 days; Windows' own fonts don't count).
 - **A page per family:**
   - Every style with a preview.
-  - A character map of every character the face has (from its `cmap`). Click a character to see it large and copy it or its `U+` code; search it, or jump to a Unicode block (1.5).
-  - Metadata: full name, designer, maker, version, licence and licence link, embedding rights (OS/2 `fsType`), format, glyph count, variable axes and named styles, supported scripts, per-user or system, date added, file and size.
+  - A character map of every character the face has (from its `cmap`). Click a character to see it large and copy it or its `U+` code; search it - glyph names too (1.6) - or jump to a Unicode block (1.5).
+  - Its OpenType features, with switches and a live preview (1.6).
+  - Metadata: full name, designer, maker, version, licence (in short, too) and licence link, embedding rights (OS/2 `fsType`), format, glyph count, variable axes and named styles, supported scripts, per-user or system, date added, file and size.
 - **Compare** 2–4 families in your own text: side by side with the sections lined up (a style picked per font), or one line per font (1.4).
 - **Install** `.ttf`, `.otf`, `.ttc` and `.otc` files just for you, with no admin. You can drop files on the window or the dialog, use **Install fonts...**, or open a font file with `HallowFonts.exe <file>` or `--cmd open <file>`. The dialog shows each file in its own font and says whether it's new, an update of your older copy, already installed (same or newer version), a duplicate in the list, or not a font. The exact steps are shown before anything happens. Installing:
   1. copies the file to `%LOCALAPPDATA%\Microsoft\Windows\Fonts`, as `name_2.ttf` if that name is taken;
@@ -136,7 +155,7 @@ A better font manager for Windows 11, and part of the Hallow family. It lists ev
 - **History with Undo** (1.4): every install and removal, undoable; removed fonts come back from a copy Hallow Fonts keeps.
 - **Size waterfall** (1.4) on every family page, 8-96 pt.
 
-Fonts are read by Hallow Fonts' own small OpenType reader (`OpenType.cs`, read only). It reads the name, OS/2, head, post, fvar and maxp tables, and `cmap` on demand. Previews and characters are drawn by WPF (DirectWrite underneath) straight from each font **file**. That's why per-user fonts, fonts that aren't installed yet, and every face of a `.ttc` all preview the same way. A variable font that WPF only knows by its named-instance family (for example "Segoe UI Variable Text") is found through `GlyphTypeface`.
+Fonts are read by Hallow Fonts' own small OpenType reader (`OpenType.cs`, read only). It reads the name, OS/2, head, post, fvar and maxp tables, and `cmap`, `GSUB`, `GPOS`, `CFF` and the glyph names in `post` on demand. Previews and characters are drawn by WPF (DirectWrite underneath) straight from each font **file**. That's why per-user fonts, fonts that aren't installed yet, and every face of a `.ttc` all preview the same way. A variable font that WPF only knows by its named-instance family (for example "Segoe UI Variable Text") is found through `GlyphTypeface`.
 
 ## Hallow family conventions
 
@@ -151,7 +170,7 @@ Fonts are read by Hallow Fonts' own small OpenType reader (`OpenType.cs`, read o
 | Updates | From GitHub releases of `Dom428/hallow-fonts`. The app asks first and checks the zip's SHA-256 against GitHub's digest. |
 | DPI | `src\app.manifest` makes the app per-monitor DPI aware v2. It runs as the user (`asInvoker`); only the admin helper asks for admin, and only when you click. |
 | Icons | Font Awesome Free 7.3.1 path data, copied from sibling Hallow apps by `tools\gen-icons.ps1` (nothing is downloaded). The app icon comes from `tools\make-icon.ps1`. |
-| `--snap <folder>` | PNGs of every page in dark and light, at 1240 and 940 px wide, plus the install dialog (new, steps, done), both confirm boxes, the Preview page (a made-up folder of font copies, dropped files, empty), Sets (one set on through the fake store), History (made-up changes), compare side by side / lines / adding, the character map at a block, the Duplicates page (whole, and stopped), a family page with its waterfall and the specimen pages of Georgia and Bahnschrift (PNGs and the PDFs). It uses a fake registry that lists some of `C:\Windows\Fonts` (read only) and per-user copies in a temp folder that is removed afterwards. No settings are saved, no pipe is opened and nothing is shown. |
+| `--snap <folder>` | PNGs of every page in dark and light, at 1240 and 940 px wide, plus the install dialog (new, steps, done), both confirm boxes, the Preview page (a made-up folder of font copies, dropped files, empty), Sets (one set on through the fake store), History (made-up changes), compare side by side / lines / adding, the character map at a block, the Duplicates page (whole, and stopped), a family page with its waterfall, OpenType features, a glyph-name search and an open licence, and the specimen pages of Georgia and Bahnschrift (PNGs and the PDFs). It uses a fake registry that lists some of `C:\Windows\Fonts` (read only) and per-user copies in a temp folder that is removed afterwards. No settings are saved, no pipe is opened and nothing is shown. |
 | `--probe` | Read-only counts of this PC's fonts, for developers. Its store refuses every write. |
 | Test mode | When `HALLOW_FONTS_TESTDIR` is set, everything goes into that folder, and the app uses a **fake** font store there (`<dir>\store`). No real font is installed or removed, no real Fonts key is written, no `WM_FONTCHANGE` is sent, and the pipe gets a name of its own. |
 
@@ -186,6 +205,7 @@ The tests read a handful of fonts from `C:\Windows\Fonts`, **copied** read-only 
 - the pipe and `status.json` (no names, no paths).
 - 1.3: Preview - scanning a folder and drops, the verdicts, previews drawn from private copies while the originals open exclusively and can be renamed, nothing installed or registered (the fake store's log, registry file and per-user folder compared before and after), ticks, drop-to-preview, Install ticked through the usual plan, the cache clean-up; the specimen - pagination, paper size, the PDF writer read back (xref offsets, page count, each image unpacked to its pixels), a Georgia specimen saved as a PDF in the test folder. Nothing is printed.
 - 1.5: the Unicode block list and what a face covers, the block picker with the search; identical files (one byte different, locked, missing, stopped in the middle of a file), why each group is listed, what may be removed, removing on the fake store with History.
+- 1.6: features read from made-up and real fonts, switched, and compared as drawn; glyph names from `post` 1 / 2 / 3 and `CFF`; the licence summary's wording and what it refuses to call open; code pages; thousands of cut-off, changed and hostile tables with a time limit.
 
 The test folder is removed file by file at the end.
 

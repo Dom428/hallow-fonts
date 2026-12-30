@@ -24,14 +24,14 @@ using System.Windows.Threading;
 [assembly: AssemblyProduct("Hallow Fonts")]
 [assembly: AssemblyCompany("Hallow")]
 [assembly: AssemblyDescription("A better font manager: live previews, compare, install per user, duplicates")]
-[assembly: AssemblyVersion("1.5.0.0")]
-[assembly: AssemblyFileVersion("1.5.0.0")]
+[assembly: AssemblyVersion("1.6.0.0")]
+[assembly: AssemblyFileVersion("1.6.0.0")]
 
 namespace HallowFonts
 {
     public static class Program
     {
-        public const string Version = "1.5";
+        public const string Version = "1.6";
         [STAThread]
         public static int Main(string[] args)
         {
@@ -216,6 +216,17 @@ namespace HallowFonts
             try { l = OpenType.Characters(f.File, f.Index); } catch { l = new List<int>(); }
             lock (chars) chars[key] = l;
             return l;
+        }
+        // 1.6: a face's features, glyph names and code pages - read when its page is opened (the last few are kept), never for the grid
+        readonly Dictionary<string, FaceDetails> details = new Dictionary<string, FaceDetails>(StringComparer.OrdinalIgnoreCase);
+        public FaceDetails Details(FontFace f)
+        {
+            if (f == null || f.Bitmap) return new FaceDetails();
+            var key = f.File + "#" + f.Index + "#" + LastLoad.GetValueOrDefault().Ticks; FaceDetails d;
+            if (details.TryGetValue(key, out d)) return d;
+            try { d = FaceDetails.Read(f.File, f.Index); } catch { d = new FaceDetails(); }
+            if (details.Count >= 8) details.Clear();
+            return details[key] = d;
         }
         public List<FontGroup> Visible { get { return Cat.Families.Where(g => S.ShowBitmap || !g.Bitmap).ToList(); } }
 

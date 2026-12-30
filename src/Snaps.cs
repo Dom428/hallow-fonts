@@ -153,6 +153,11 @@ namespace HallowFonts
                     Make(root, wide, out c, out w); w.Go("duplicates"); Save(w, dir, "duplicates15-full-" + tag, wide, 0);
                     Make(root, wide, out c, out w); c.SameFilesHook = x => x.Open = p => { if (p.IndexOf("verdana", StringComparison.OrdinalIgnoreCase) < 0) x.Stop(); return File.OpenRead(p); }; w.Go("duplicates"); Save(w, dir, "duplicates15-stopped-" + tag, wide, h);
                     Make(root, wide, out c, out w); w.OpenDetail(c.Find("Georgia")); w.CharBlockAt = 0x0370; Save(w, dir, "detail15-block-" + tag, wide, 0);
+                    // 1.6: OpenType features (a few switched on; a font with none), glyph names in the character map, the licence in short
+                    Make(root, wide, out c, out w); w.OpenDetail(c.Find("Gabriola")); foreach (var t in new[] { "ss04", "lnum", "smcp" }) w.FeatureSet[t] = true; Save(w, dir, "detail16-features-" + tag, wide, 0);
+                    Make(root, wide, out c, out w); w.OpenDetail(c.Find("Calibri")); w.FeatureSet["onum"] = true; w.FeatureSet["liga"] = false; Save(w, dir, "detail16-features-calibri-" + tag, wide, 0);
+                    Make(root, wide, out c, out w); w.OpenDetail(c.Find("Bahnschrift")); w.CharQuery = "aacute"; Save(w, dir, "detail16-glyphname-" + tag, wide, 0);
+                    Make(root, wide, out c, out w); { var ink = c.Find("Ink Free"); if (ink != null) { foreach (var x in ink.Faces) { x.License = "This Font Software is licensed under the SIL Open Font License, Version 1.1."; x.LicenseUrl = "https://openfontlicense.org"; } w.OpenDetail(ink); Save(w, dir, "detail16-licence-" + tag, wide, 0); } }
                     if (wide == 1240)
                     {
                         Make(root, wide, out c, out w); w.OpenDetail(c.Find("Georgia")); w.CharBlockAt = 0x0400; w.CharQuery = "U+041"; Save(w, dir, "detail15-block-search-" + tag, wide, 0);

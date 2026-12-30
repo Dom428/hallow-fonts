@@ -24,6 +24,7 @@ namespace HallowFonts
         public FontGroup Detail; public FontFace DetailFace; public int SelectedChar = -1; string detailBack = "fonts";
         public string CharQuery = "";            // 1.2: the character map's search
         public int CharBlockAt = CharBlocks.None;   // 1.5: the Unicode block the map shows (where it starts)
+        public Dictionary<string, bool> FeatureSet = new Dictionary<string, bool>(StringComparer.Ordinal);   // 1.6: OpenType features switched away from the font's default
         public double[] AxisValues; FontFace axisFace;   // 1.2: where the axis sliders are (user units, in fvar's axis order)
         public double? ForceWidth;               // --snap: the width the page is drawn at
         ItemsControl grid; int gridCols; TextBlock gridCount; TextBox searchBox;
@@ -426,7 +427,7 @@ namespace HallowFonts
         public void OpenDetail(FontGroup g)
         {
             if (Page != "detail") detailBack = Page;
-            Detail = g; DetailFace = g.Main; SelectedChar = -1; CharQuery = ""; CharBlockAt = CharBlocks.None; AxisValues = null; axisFace = null; Page = "detail"; searchBox = null; Rebuild();
+            Detail = g; DetailFace = g.Main; SelectedChar = -1; CharQuery = ""; CharBlockAt = CharBlocks.None; AxisValues = null; axisFace = null; FeatureSet.Clear(); Page = "detail"; searchBox = null; Rebuild();
         }
         // --snap / tests: put the axis sliders somewhere (user units, in the font's axis order)
         public void SetAxes(double[] values) { axisFace = DetailFace ?? (Detail == null ? null : Detail.Main); AxisValues = values; Rebuild(); }
@@ -496,6 +497,8 @@ namespace HallowFonts
             two.Children.Add(Bits.Card(styles, new Thickness(12, 12, 12, 10)));
             var about = About(f, g); Grid.SetColumn(about, 2); two.Children.Add(about);
             body.Children.Add(two);
+            // 1.6: the OpenType features this style has, with switches
+            if (!f.Bitmap) { var fc = FeatureCard(f, g, wAll); fc.Margin = new Thickness(0, 0, 0, 14); body.Children.Add(fc); }
             // 1.4: the size waterfall - the sample in the chosen style from 8 to 96 pt
             var wf = Waterfall(f, g, wAll); wf.Margin = new Thickness(0, 0, 0, 14); body.Children.Add(wf);
             // characters
@@ -591,13 +594,16 @@ namespace HallowFonts
             sp.Children.Add(Bits.Row2("Made by", Bits.Value(f.Manufacturer ?? (string.IsNullOrEmpty(f.Vendor) ? null : "Vendor ID " + f.Vendor))));
             sp.Children.Add(Bits.Row2("Version", Bits.Value(Fmt.Version(f))));
             var lic = f.License; if (lic != null && lic.Length > 260) lic = lic.Substring(0, 257).TrimEnd() + "...";
-            sp.Children.Add(Bits.Row2("Licence", Bits.Value(lic)));
+            var licT = Bits.Value(lic); if (lic != f.License) licT.ToolTip = new TextBlock { Text = f.License.Length > 3000 ? f.License.Substring(0, 3000) + "..." : f.License, TextWrapping = TextWrapping.Wrap, MaxWidth = 520 };   // 1.6: the whole text
+            sp.Children.Add(Bits.Row2("Licence", licT));
+            if (!f.Bitmap) sp.Children.Add(Bits.Row2("In short", LicenceShort = Bits.Value(FontFacts.Licence(f).Text)));   // 1.6
             if (!string.IsNullOrEmpty(f.LicenseUrl)) sp.Children.Add(Bits.Row2("Licence link", Bits.Value(f.LicenseUrl)));
             sp.Children.Add(Bits.Row2("Embedding", Bits.Value(f.Bitmap ? "-" : Catalog.Embedding(f.FsType))));
             sp.Children.Add(Bits.Row2("Format", Bits.Value(f.Format + (f.Bitmap ? "" : ", " + f.Glyphs.ToString("N0", CultureInfo.InvariantCulture) + " glyphs"))));
             if (f.Variable) sp.Children.Add(Bits.Row2("Variable axes", Bits.Value(string.Join(", ", f.Axes.Select(a => a.ToString())) + (f.Instances > 0 ? " - " + f.Instances + " named styles" : ""))));
             var chars = C.Characters(f); var scripts = Catalog.Scripts(chars);
             sp.Children.Add(Bits.Row2("Scripts", Bits.Value(scripts.Count == 0 ? "-" : string.Join(", ", scripts))));
+            if (!f.Bitmap) DeclaredRows(sp, f);   // 1.6
             sp.Children.Add(Bits.Row2("Installed", Bits.Value((f.Source == FontSource.User ? "Just for you" : "For everyone (system)") + (f.Registered ? "" : " - not registered") + ", " + Fmt.Date(f.Added))));
             var path = new TextBox { Text = f.File, IsReadOnly = true, BorderThickness = new Thickness(0), Background = Brushes.Transparent, Foreground = Ui.Res("Text"), FontSize = 12, TextWrapping = TextWrapping.Wrap, Padding = new Thickness(0), CaretBrush = Accent.Brush };
             sp.Children.Add(Bits.Row2("File", path));
@@ -609,12 +615,13 @@ namespace HallowFonts
         UIElement CharMap(FontFace f, double wAll)
         {
             var all = C.Characters(f).Where(cp => cp > 0x20 && (cp < 0x7F || cp > 0xA0) && cp != 0xAD && !(cp >= 0xD800 && cp <= 0xDFFF)).ToList();   // no controls / spaces
+            var glyphs = C.Details(f).Glyphs; Func<int, string> glyphName = glyphs.Any ? glyphs.Of : (Func<int, string>)null;   // 1.6
             var sp = new StackPanel();
             var hdr = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
             var title = Ui.Label(""); title.VerticalAlignment = VerticalAlignment.Center; title.Margin = new Thickness(0);
             if (all.Count == 0) { title.Text = "CHARACTERS"; hdr.Children.Add(title); sp.Children.Add(hdr); sp.Children.Add(Bits.Muted(f.Bitmap ? "Bitmap fonts have no character map here." : "No characters could be read from this font.")); return Bits.Card(sp, new Thickness(16, 12, 16, 14)); }
             // 1.2: search the map - the character, its code (U+20AC, 20ac), or words of its name
-            var find = new TextBox { Style = Ui.St("Search"), Text = CharQuery, Width = 240, ToolTip = "Find a character: type it, its code (U+20AC) or its name (euro)" + (CharSearch.NamesAvailable ? "" : " - names aren't available on this PC") };
+            var find = new TextBox { Style = Ui.St("Search"), Text = CharQuery, Width = 240, ToolTip = "Find a character: type it, its code (U+20AC) or its name (euro" + (glyphs.Any ? ", or the font's own glyph name" : "") + ")" + (CharSearch.NamesAvailable ? "" : " - names aren't available on this PC") };
             var fg = new Grid { Width = 240, Margin = new Thickness(12, 0, 0, 0) }; fg.Children.Add(find);
             var mag = Bits.Ic("magnifying-glass", 13, Ui.Res("Muted")); mag.HorizontalAlignment = HorizontalAlignment.Left; mag.Margin = new Thickness(12, 0, 0, 0); mag.IsHitTestVisible = false; fg.Children.Add(mag);
             var ph = Bits.Muted("Find a character"); ph.Margin = new Thickness(36, 0, 0, 0); ph.IsHitTestVisible = false; ph.FontSize = 13; ph.VerticalAlignment = VerticalAlignment.Center; ph.Visibility = CharQuery.Length == 0 ? Visibility.Visible : Visibility.Collapsed; fg.Children.Add(ph);
@@ -635,17 +642,17 @@ namespace HallowFonts
             Action fill = () =>
             {
                 var block = pick.SelectedItem as CharBlock;
-                var chars = CharSearch.Find(CharBlocks.In(all, CharBlockAt), CharQuery);
+                var chars = CharSearch.Find(CharBlocks.In(all, CharBlockAt), CharQuery, glyphName);
                 title.Text = "CHARACTERS - " + (CharQuery.Trim().Length > 0 || block != null ? chars.Count.ToString("N0", CultureInfo.InvariantCulture) + " OF " : "") + all.Count.ToString("N0", CultureInfo.InvariantCulture) + " IN " + (f.Style ?? "").ToUpperInvariant();
                 LastCharMatches = chars;
-                int elsewhere = chars.Count == 0 && block != null ? CharSearch.Find(all, CharQuery).Count : 0;
+                int elsewhere = chars.Count == 0 && block != null ? CharSearch.Find(all, CharQuery, glyphName).Count : 0;
                 if (elsewhere > 0)   // 1.5: nothing in this block, but there is in others
                 {
                     var no = new StackPanel(); no.Children.Add(Bits.Wrap("Nothing in " + block.Name + " matches \"" + CharQuery.Trim() + "\", but " + Fmt.Count(elsewhere, "character") + " in other blocks " + (elsewhere == 1 ? "does." : "do."), "Muted"));
                     var wide = Ui.Ghost("Search all blocks", null, () => pick.SelectedIndex = 0); wide.HorizontalAlignment = HorizontalAlignment.Left; wide.Margin = new Thickness(0, 8, 0, 0); no.Children.Add(wide);
                     host.Content = no; return;
                 }
-                if (chars.Count == 0) { host.Content = Bits.Wrap("No character here matches \"" + CharQuery.Trim() + "\". Try the character itself, a code like U+20AC" + (CharSearch.NamesAvailable ? ", or a word of its name." : " (character names aren't available on this PC)."), "Muted"); return; }
+                if (chars.Count == 0) { host.Content = Bits.Wrap("No character here matches \"" + CharQuery.Trim() + "\". Try the character itself, a code like U+20AC" + (CharSearch.NamesAvailable ? ", or a word of its name." : glyphs.Any ? ", or its glyph name." : " (character names aren't available on this PC)."), "Muted"); return; }
                 host.Content = CharGrid(f, chars, wAll);
             };
             find.TextChanged += (s, e) => { CharQuery = find.Text; fill(); };
@@ -707,6 +714,7 @@ namespace HallowFonts
             var code = Bits.T(Bits.CharName(cp), 15, "Text", FontWeights.SemiBold); code.HorizontalAlignment = HorizontalAlignment.Center; sp.Children.Add(code);
             var cn = CharSearch.Name(cp);   // 1.2: Windows' name for it, when there is one
             if (cn != null) { var nt = Bits.Muted(cn); nt.HorizontalAlignment = HorizontalAlignment.Center; nt.TextAlignment = TextAlignment.Center; nt.TextWrapping = TextWrapping.Wrap; nt.Margin = new Thickness(0, 2, 0, 0); sp.Children.Add(nt); }
+            GlyphLine(sp, f, cp);   // 1.6
             var dec = Bits.Muted("Decimal " + cp + (cp < 0x10000 ? "  -  Alt+" + cp : "")); dec.HorizontalAlignment = HorizontalAlignment.Center; dec.Margin = new Thickness(0, 2, 0, 10); sp.Children.Add(dec);
             var copy = Bits.Accent("Copy character", "Copy it to the clipboard", () => { try { Clipboard.SetText(Bits.CharText(cp)); C.Say(Bits.CharName(cp) + " copied."); } catch { } });
             copy.HorizontalAlignment = HorizontalAlignment.Stretch; sp.Children.Add(copy);

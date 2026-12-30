@@ -142,16 +142,18 @@ namespace HallowFonts
         }
 
         // Windows English first, then any Windows language, then Unicode, then Mac Roman
-        static void ReadNames(BE r, long[] tb, Dictionary<int, string> into)
+        static void ReadNames(BE r, long[] tb, Dictionary<int, string> into) { ReadNames(r, tb, into, null); }
+        // only: just these name IDs (1.6: the font's own names for stylistic sets)
+        public static void ReadNames(BE r, long[] tb, Dictionary<int, string> into, HashSet<int> only)
         {
             long o = tb[0]; int count = r.U16(o + 2); long strings = o + r.U16(o + 4);
             var rank = new Dictionary<int, int>();
-            for (int i = 0; i < count && i < 2000; i++)
+            for (int i = 0; i < count && i < (only == null ? 2000 : 20000); i++)
             {
                 long rec = o + 6 + 12 * i;
                 if (rec + 12 > o + tb[1]) break;
                 int plat = r.U16(rec), enc = r.U16(rec + 2), lang = r.U16(rec + 4), id = r.U16(rec + 6), len = r.U16(rec + 8), off = r.U16(rec + 10);
-                if (id > 25) continue;
+                if (only == null ? id > 25 : !only.Contains(id) || len > 1024) continue;
                 int score;
                 if (plat == 3 && (enc == 1 || enc == 10 || enc == 0)) score = lang == 0x409 ? 4 : 3;
                 else if (plat == 0) score = 2;
@@ -174,15 +176,23 @@ namespace HallowFonts
             using (var f = OpenFont(path))
             {
                 var r = new BE(f);
-                long at = 0;
-                if (r.Tag(0) == "ttcf") at = r.U32(12 + 4 * index);
-                Face(r, at);
+                Face(r, FaceAt(r, index));
                 long[] tb; if (r.Tables == null || !r.Tables.TryGetValue("cmap", out tb)) return new List<int>();
-                return Cmap(r, tb[0]);
+                var set = CharGlyphs(r, tb[0]).Keys.ToList(); set.Sort(); return set;
             }
         }
-        static List<int> Cmap(BE r, long o)
+        // where a face's table directory is (a .ttc has several)
+        public static long FaceAt(BE r, int index)
         {
+            if (r.Tag(0) != "ttcf") return 0;
+            if (index < 0 || index >= r.U32(8)) throw new InvalidDataException("no such face");
+            return r.U32(12 + 4 * index);
+        }
+        // character -> glyph number. 1.6: a damaged or hostile table whose ranges repeat over and over is cut off (MaxCmapWork), not followed
+        const int MaxCmapWork = 2 * 0x110000;
+        public static Dictionary<int, int> CharGlyphs(BE r, long o)
+        {
+            int work = 0;
             int n = r.U16(o + 2);
             long best = -1; int bestScore = -1;
             for (int i = 0; i < n && i < 64; i++)
@@ -196,28 +206,28 @@ namespace HallowFonts
                 else if (plat == 3 && enc == 0 && fmt == 4) score = 2;
                 if (score > bestScore) { bestScore = score; best = sub; }
             }
-            var set = new List<int>();
+            var set = new Dictionary<int, int>();
             if (best < 0) return set;
             int format = r.U16(best);
             if (format == 12)
             {
                 uint groups = r.U32(best + 12);
-                for (uint g = 0; g < groups && g < 200000; g++)
+                for (uint g = 0; g < groups && g < 200000 && work < MaxCmapWork; g++)
                 {
                     long gr = best + 16 + 12 * g; uint start = r.U32(gr), end = r.U32(gr + 4), glyph = r.U32(gr + 8);
                     if (end > 0x10FFFF || end < start) continue;
-                    for (uint c = start; c <= end; c++) if (glyph + (c - start) != 0) set.Add((int)c);
+                    for (uint c = start; c <= end && work < MaxCmapWork; c++, work++) if (glyph + (c - start) != 0 && !set.ContainsKey((int)c)) set.Add((int)c, (int)Math.Min(glyph + (c - start), int.MaxValue));
                 }
             }
             else if (format == 4)
             {
                 int segX2 = r.U16(best + 6), seg = segX2 / 2;
                 long ends = best + 14, starts = ends + segX2 + 2, deltas = starts + segX2, ranges = deltas + segX2;
-                for (int i = 0; i < seg; i++)
+                for (int i = 0; i < seg && work < MaxCmapWork; i++)
                 {
                     int end = r.U16(ends + 2 * i), start = r.U16(starts + 2 * i), delta = r.I16(deltas + 2 * i), ro = r.U16(ranges + 2 * i);
                     if (start > end) continue;
-                    for (int c = start; c <= end && c != 0xFFFF; c++)
+                    for (int c = start; c <= end && c != 0xFFFF && work < MaxCmapWork; c++, work++)
                     {
                         int glyph;
                         if (ro == 0) glyph = (c + delta) & 0xFFFF;
@@ -226,12 +236,11 @@ namespace HallowFonts
                             long ga = ranges + 2 * i + ro + 2 * (c - start);
                             glyph = r.U16(ga); if (glyph != 0) glyph = (glyph + delta) & 0xFFFF;
                         }
-                        if (glyph != 0) set.Add(c);
+                        if (glyph != 0 && !set.ContainsKey(c)) set.Add(c, glyph);
                     }
                 }
             }
-            set.Sort();
-            return set.Distinct().ToList();
+            return set;
         }
     }
 

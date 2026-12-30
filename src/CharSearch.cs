@@ -1,6 +1,6 @@
 // Hallow Fonts 1.2 - searching a face's character map: type the character itself, its code (U+20AC, 20ac, 0x20AC; the start of a code
 // lists that block), or words of its name. Names come from Windows' own Unicode name list - getuname.dll, the one Character Map uses -
-// when it's there (Basic Multilingual Plane only); otherwise search works by character and code.
+// when it's there (Basic Multilingual Plane only); otherwise search works by character and code. 1.6: also the font's own glyph names.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -49,7 +49,10 @@ namespace HallowFonts
         static readonly Regex Code = new Regex(@"^(?:u\+|U\+|0x|0X|\\u|&#x)?([0-9a-fA-F]{2,6});?$");
         // the characters (from this face's list) that match the search, best first: the character itself, an exact code, codes
         // that start with it, then names with every word
-        public static List<int> Find(IList<int> chars, string query)
+        public static List<int> Find(IList<int> chars, string query) { return Find(chars, query, null); }
+        // 1.6: glyphName gives the font's own name for a character's glyph ("Aacute", "uni20B4"; null = none): a whole name comes right
+        // after exact codes, the start of one last
+        public static List<int> Find(IList<int> chars, string query, Func<int, string> glyphName)
         {
             var q = (query ?? "").Trim();
             if (q.Length == 0) return chars.ToList();
@@ -81,7 +84,15 @@ namespace HallowFonts
                     var low = n.ToLowerInvariant();
                     if (words.All(w => Regex.IsMatch(low, @"(^|[\s\-])" + Regex.Escape(w)))) named.Add(c);
                 }
-            return exact.Concat(prefix).Concat(named.Except(prefix)).Distinct().ToList();
+            var glyph = new List<int>(); var glyphStart = new List<int>();
+            if (glyphName != null && !q.Any(char.IsWhiteSpace))
+                foreach (var c in chars)
+                {
+                    var g = glyphName(c); if (g == null || !g.StartsWith(q, StringComparison.OrdinalIgnoreCase)) continue;
+                    if (g.Length == q.Length) glyph.Insert(g == q ? 0 : glyph.Count, c);   // "Aacute" before "aacute" when that's what was typed
+                    else if (q.Length > 1) glyphStart.Add(c);
+                }
+            return exact.Concat(glyph).Concat(prefix).Concat(named.Except(prefix)).Concat(glyphStart).Distinct().ToList();
         }
     }
 }

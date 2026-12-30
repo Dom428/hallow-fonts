@@ -2,6 +2,15 @@
 
 A better font manager for Windows 11, and part of the Hallow family. It lists every installed font as families with their styles, in a fast grid of live previews. You can compare fonts, install them just for you with no admin, and clean out duplicates.
 
+## What's new in 1.7
+
+- **A new look: neutral black or clean white, with rounder corners.** The pages are icons in a slim bar on the left (hover for the
+  name and the count): All fonts, Favourites, Recent, Duplicates, Compare, Preview, Sets and Collections, with **History** and
+  **Settings** at the bottom. Compare and the sets that are on show their number on the icon. The lilac stays for the main action,
+  the sliders and what you picked.
+- Fixed: the words of "Copy the code" under a character sat at different heights.
+- Same everything else: every page, shortcut (Ctrl+1 ... Ctrl+8, Ctrl+F, Ctrl+Z), setting and pipe command is unchanged.
+
 ## What's new in 1.6
 
 - **OpenType features on a family's page.** A new card lists what the chosen style has (the feature lists of its `GSUB` and `GPOS`
@@ -147,7 +156,7 @@ A better font manager for Windows 11, and part of the Hallow family. It lists ev
   - A **system** font is removed only after you click **Remove with admin...**. Hallow Fonts then starts again with Windows' admin prompt (`--admin-helper <plan> <sha256>`). That helper runs only the explicit list it was given and re-checks every step: system scope only, remove steps only, the file must be in `C:\Windows\Fonts`, and it must not be one of Windows' own fonts.
   - **Windows' core fonts are never removed.** This covers Segoe (all), Sitka, Microsoft-named fonts, Arial, Times New Roman, Calibri, Cambria, Consolas, Georgia, Verdana, Tahoma, the CJK and Indic UI fonts, `.fon` and others. The list is in `Catalog.cs`, under `Protected`.
 - **Duplicates.** Finds the same family and style in more than one file and keeps the newest version. When versions are equal, the system copy is kept and the per-user copy is the extra. **Remove extra copies** removes your own extra copies without admin. Extra system copies need the admin step, and Windows' own fonts are always kept. Also finds identical files by SHA-256, and lists fonts that share a PostScript name for information (1.5).
-- **Favourites and collections.** Star a family, or put it in named collections. Collections are opened, renamed or deleted from the Collections menu in the top bar. They're saved in `%APPDATA%\HallowFonts\collections.json`.
+- **Favourites and collections.** Star a family, or put it in named collections. Collections are opened, renamed or deleted from the Collections menu in the bar on the left. They're saved in `%APPDATA%\HallowFonts\collections.json`.
 - **Export a family:** copies its font files to `<folder>\<Family>`.
 - **Preview fonts that aren't installed** (1.3): a folder or dropped files, each in its own font, with what it is; install only the ones you tick (the same install dialog). Previewing installs and registers nothing, and draws from private copies so the files stay free.
 - **Specimen PDF** (1.3): a printable specimen sheet of a family, written by Hallow Fonts' own small PDF writer (an image per page; nothing is sent to a printer).

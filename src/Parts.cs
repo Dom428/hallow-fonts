@@ -136,13 +136,13 @@ namespace HallowFonts
         public static Border Chip(string text, string fg, string bgHex, byte alpha)
         {
             var c = Pal.C(bgHex);
-            return new Border { CornerRadius = new CornerRadius(9), Padding = new Thickness(8, 2, 8, 3), Background = new SolidColorBrush(Color.FromArgb(alpha, c.R, c.G, c.B)), VerticalAlignment = VerticalAlignment.Center,
+            return new Border { CornerRadius = new CornerRadius(12), Padding = new Thickness(8, 2, 8, 3), Background = new SolidColorBrush(Color.FromArgb(alpha, c.R, c.G, c.B)), VerticalAlignment = VerticalAlignment.Center,
                 Child = new TextBlock { Text = text, FontSize = 11, FontWeight = FontWeights.SemiBold, Foreground = Pal.B(fg) } };
         }
         public static Border AccentChip(string text)
         {
             var c = Look.C(HallowFonts.Accent.FillHex);
-            return new Border { CornerRadius = new CornerRadius(9), Padding = new Thickness(8, 2, 8, 3), Background = new SolidColorBrush(Color.FromArgb(0x30, c.R, c.G, c.B)), VerticalAlignment = VerticalAlignment.Center,
+            return new Border { CornerRadius = new CornerRadius(12), Padding = new Thickness(8, 2, 8, 3), Background = new SolidColorBrush(Color.FromArgb(0x30, c.R, c.G, c.B)), VerticalAlignment = VerticalAlignment.Center,
                 Child = new TextBlock { Text = text, FontSize = 11, FontWeight = FontWeights.SemiBold, Foreground = HallowFonts.Accent.Brush } };
         }
         public static Border StatusChip(string status)
@@ -151,7 +151,7 @@ namespace HallowFonts
             {
                 case "new": return Chip("New", "#6ED28C", "#6ED28C", 0x26);
                 case "update": return AccentChip("Update");
-                case "installed": return Chip("Already installed", "#8F88A0", "#8F88A0", 0x26);
+                case "installed": return Chip("Already installed", "#8F959F", "#8F959F", 0x26);
                 case "duplicate": return Chip("Duplicate in list", "#FFB060", "#E0A030", 0x26);
                 default: return Chip("Not a font", "#E05A64", "#E05A64", 0x30);
             }
@@ -163,14 +163,14 @@ namespace HallowFonts
             foreach (var r in right) { if (r == null) continue; var fe = r as FrameworkElement; if (fe != null) fe.Margin = new Thickness(8, 0, 0, 0); sp.Children.Add(r); }
             DockPanel.SetDock(sp, Dock.Right); dp.Children.Add(sp);
             var left = new StackPanel();
-            left.Children.Add(new TextBlock { Text = title, FontSize = 21, FontWeight = FontWeights.SemiBold, Foreground = Ui.Res("Text"), TextTrimming = TextTrimming.CharacterEllipsis });
+            left.Children.Add(new TextBlock { Text = title, FontSize = 22, FontWeight = FontWeights.SemiBold, Foreground = Ui.Res("Text"), TextTrimming = TextTrimming.CharacterEllipsis });
             if (sub != null) { var s = Wrap(sub, "Muted"); s.Margin = new Thickness(0, 3, 12, 0); left.Children.Add(s); }
             dp.Children.Add(left);
             return dp;
         }
         public static Border Card(UIElement child, Thickness pad)
         {
-            return new Border { Background = Ui.Res("Panel"), CornerRadius = new CornerRadius(10), Padding = pad, Child = child };   // v1.1: no outline
+            return new Border { Background = Ui.Res("Panel"), CornerRadius = new CornerRadius(16), Padding = pad, Child = child };   // v1.1: no outline
         }
         public static Button Accent(string label, string tip, Action click) { var b = Ui.Btn(label, tip, click); b.Style = Ui.St("Accent"); return b; }
         public static ToggleButton ChipBtn(string label, bool on, Action click)
@@ -204,7 +204,7 @@ namespace HallowFonts
             Ui.Prepare(this);
             var sp = new StackPanel { Margin = new Thickness(22, 18, 22, 18) };
             var head = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 10) };
-            var ic = Bits.Ic(admin ? "shield-halved" : "trash-can", 18, Accent.Brush); ic.Margin = new Thickness(0, 0, 10, 0); head.Children.Add(ic);
+            var ic = Bits.Ic(admin ? "shield-halved" : "trash-can", 18, Ui.Res("Muted")); ic.Margin = new Thickness(0, 0, 10, 0); head.Children.Add(ic);
             head.Children.Add(Bits.T(title, 16, "Text", FontWeights.SemiBold)); sp.Children.Add(head);
             sp.Children.Add(Bits.Wrap(text, "Text"));
             var list = (lines ?? new string[0]).ToList();

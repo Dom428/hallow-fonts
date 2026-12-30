@@ -37,7 +37,7 @@ namespace HallowFonts
             var willInstall = Plan.Files.Count(f => f.WillInstall);
             var head = new StackPanel { Margin = new Thickness(0, 0, 0, 12) };
             var t = new StackPanel { Orientation = Orientation.Horizontal };
-            var ic = Bits.Ic("download", 18, Accent.Brush); ic.Margin = new Thickness(0, 0, 10, 0); t.Children.Add(ic);
+            var ic = Bits.Ic("download", 18, Ui.Res("Muted")); ic.Margin = new Thickness(0, 0, 10, 0); t.Children.Add(ic);
             t.Children.Add(Bits.T(Done ? "Fonts installed" : "Install fonts", 17, "Text", FontWeights.SemiBold));
             head.Children.Add(t);
             var sub = Bits.Wrap(Done ? (Result ?? "") : "Just for you - no admin needed. Each font is copied to your own fonts folder, registered for your account and made available to apps right away.", "Muted");

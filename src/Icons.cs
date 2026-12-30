@@ -21,7 +21,7 @@ namespace HallowFonts
             { "Updating...", "spinner" }, { "Crash reports", "folder-open" }, { "Open the data folder", "folder-open" }, { "Rescan", "arrows-rotate" }, { "Done", "check" },
             { "Install", "download" }, { "Install for me", "download" }, { "Install fonts...", "download" }, { "Uninstall", "trash-can" }, { "Uninstall...", "trash-can" },
             { "Remove with admin...", "shield-halved" }, { "Remove extra copies", "broom" }, { "Export family...", "file-export" }, { "Export", "file-export" },
-            { "Compare", "right-left" }, { "Clear", "xmark" }, { "Back", "arrow-left" }, { "Copy", "copy" }, { "Copy character", "copy" }, { "Favourite", "star" },
+            { "Compare", "right-left" }, { "Clear", "xmark" }, { "Back", "arrow-left" }, { "Copy", "copy" }, { "Copy the code", "copy" }, { "Copy character", "copy" }, { "Favourite", "star" },
             { "New collection", "plus" }, { "Add to collection", "layer-group" }, { "Open folder", "folder-open" }, { "Show file", "folder-open" }, { "Delete collection", "trash-can" },
             { "Preview a folder...", "folder-open" }, { "Add files...", "plus" }, { "Specimen PDF...", "file-export" }, { "Tick all not installed", "check" }, { "Untick all", "xmark" },   // 1.3
             { "History", "clock-rotate-left" }, { "Undo", "rotate-left" }, { "Save as set...", "layer-group" }, { "New set...", "plus" }, { "Add folder...", "folder-open" },   // 1.4

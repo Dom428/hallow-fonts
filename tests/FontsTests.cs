@@ -64,6 +64,7 @@ namespace HallowFonts.Tests
                 Tests14.All(Ok, Inputs, NewStore);   // tests\FontsTests14.cs (1.4: activation sets, history + Undo, waterfall, categories, compare)
                 Tests15.All(Ok, Inputs, NewStore);   // tests\FontsTests15.cs (1.5: Unicode blocks, identical files, the same PostScript name)
                 Tests16.All(Ok, Inputs, NewStore);   // tests\FontsTests16.cs (1.6: OpenType features, glyph names, licence summary, code pages)
+                Tests17.All(Ok, Inputs, NewStore);   // tests\FontsTests17.cs (1.7: the icon bar, "Copy the code")
                 CloseQuits();   // tests\QuitTests.cs (1.2.1: closing the window no longer crashes) - last: quitting stops the app's pipe
             }
             catch (Exception e) { fail++; Console.WriteLine("FAIL exception: " + e); }

@@ -1,7 +1,12 @@
-Hallow Fonts 1.6 - a better font manager for Windows 11
+Hallow Fonts 1.7 - a better font manager for Windows 11
 =====================================================
 
-WHAT'S NEW IN 1.6
+WHAT'S NEW IN 1.7
+- A new look: neutral black or clean white, rounder corners, and the pages as icons in a slim bar on the left (hover for the name
+  and the count). History (the clock) and Settings are at the bottom of the bar. Everything else is where it was.
+- Fixed: the words of "Copy the code" under a character sat at different heights.
+
+What's new in 1.6:
 - A family's page lists the font's OpenType features in plain words (small caps, old-style numbers, fractions, stylistic sets ...) with
   switches that show them in a live preview. The ones that can't be shown are listed, and it says so.
 - Character map: see a glyph's name in the font, and search by it (Aacute, uni20B4). Many fonts leave the names out; then you see

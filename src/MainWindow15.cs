@@ -95,8 +95,8 @@ namespace HallowFonts
         static UIElement DupState(DupCard c, FontFace f, DupReport rep)
         {
             if (f == c.Keep) return Bits.Chip(c.Files.Any(x => x.Version < f.Version) ? "Keep - newest" : "Keep", "#6ED28C", "#6ED28C", 0x26);
-            if (rep.IsCore(f)) return Bits.Chip("Windows' own - kept", "#8F88A0", "#8F88A0", 0x26);
-            if (!rep.CanGo(c, f)) return Bits.Chip(f.Bitmap ? "Bitmap font - kept" : "Kept", "#8F88A0", "#8F88A0", 0x26);
+            if (rep.IsCore(f)) return Bits.Chip("Windows' own - kept", "#8F959F", "#8F959F", 0x26);
+            if (!rep.CanGo(c, f)) return Bits.Chip(f.Bitmap ? "Bitmap font - kept" : "Kept", "#8F959F", "#8F959F", 0x26);
             var what = c.Kind == DupKind.Identical ? "Same file" : f.Version < c.Keep.Version ? "Older" : "Extra";
             return f.Source == FontSource.System ? Bits.Chip(what + " - needs admin", "#FFB060", "#E0A030", 0x26) : Bits.AccentChip(what + " - can go");
         }

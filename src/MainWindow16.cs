@@ -59,7 +59,7 @@ namespace HallowFonts
                 {
                     var line2 = FaceFonts.Preview(f, FeatureLine, Math.Round(size * 0.6), true); line2.Margin = new Thickness(0, 10, 0, 0); pv.Children.Add(line2); FeaturePreviews.Add(line2);
                 }
-                var box = new Border { Background = Ui.Res("Bg"), CornerRadius = new CornerRadius(8), Padding = new Thickness(14, 12, 14, 12), ClipToBounds = true, Child = pv, VerticalAlignment = VerticalAlignment.Top };
+                var box = new Border { Background = Ui.Res("Bg"), CornerRadius = new CornerRadius(12), Padding = new Thickness(14, 12, 14, 12), ClipToBounds = true, Child = pv, VerticalAlignment = VerticalAlignment.Top };
                 if (wAll < 980) { box.Margin = new Thickness(0, 6, 0, 0); sp.Children.Add(pills); sp.Children.Add(box); }
                 else
                 {

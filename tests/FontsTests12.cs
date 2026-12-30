@@ -108,7 +108,7 @@ namespace HallowFonts.Tests
             var st = newStore("v12-sliders"); File.Copy(p, Path.Combine(st.UserDir, "bahnschrift.ttf")); File.SetAttributes(Path.Combine(st.UserDir, "bahnschrift.ttf"), FileAttributes.Normal);
             File.Copy(Path.Combine(Inputs, "arial.ttf"), Path.Combine(st.UserDir, "arial.ttf")); File.SetAttributes(Path.Combine(st.UserDir, "arial.ttf"), FileAttributes.Normal);
             var c = new Controller(st, new FontsSettings(), false) { Headless = true }; c.LoadNow();
-            var w = new MainWindow(c) { ForceWidth = 1240 }; c.Win = w;
+            var w = new MainWindow(c) { ForceWidth = 1240 + Rail.W }; c.Win = w;   // 1.7: the page as wide as before the icon bar (the sample wraps by width)
             var g = c.Find("Bahnschrift"); w.OpenDetail(g);
             Ok(w.AxisPreview != null && w.AxisPreview.Data != null && w.AxisValues != null && w.AxisValues.Length == 2 && w.AxisState.Text.StartsWith("Regular"), "family page: axis sliders at the default, the preview drawn, on the named style Regular (" + (w.AxisState == null ? "" : w.AxisState.Text) + ")");
             var before = w.AxisPreview.Data.Bounds.Width;

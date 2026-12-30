@@ -166,7 +166,7 @@ namespace HallowFonts
             for (int i = 0; i < fams.Count; i++)
             {
                 var g = fams[i]; int col = i * 2;
-                var bg = new Border { Background = Ui.Res("Panel"), CornerRadius = new CornerRadius(10) }; Grid.SetColumn(bg, col); Grid.SetRowSpan(bg, rows); grid.Children.Add(bg);
+                var bg = new Border { Background = Ui.Res("Panel"), CornerRadius = new CornerRadius(16) }; Grid.SetColumn(bg, col); Grid.SetRowSpan(bg, rows); grid.Children.Add(bg);
                 Action<int, UIElement> put = (r, el) => { var fe = el as FrameworkElement; if (fe != null) fe.Margin = new Thickness(16, r == 0 ? 10 : 4, 12, r == rows - 1 ? 14 : 4); Grid.SetColumn(el, col); Grid.SetRow(el, r); grid.Children.Add(el); };
                 // name, what it is, the style it shows
                 var top = new StackPanel();
@@ -313,7 +313,7 @@ namespace HallowFonts
             Border chip;
             if (loaded.Contains(c.File)) chip = Bits.AccentChip("On");
             else if (c.CanLoad) chip = Bits.Chip("Ready", "#6ED28C", "#6ED28C", 0x26);
-            else if (c.Status == "installed") chip = Bits.Chip("Installed", "#8F88A0", "#8F88A0", 0x26);
+            else if (c.Status == "installed") chip = Bits.Chip("Installed", "#8F959F", "#8F959F", 0x26);
             else if (c.Status == "woff") chip = Bits.Chip("WOFF", "#FFB060", "#E0A030", 0x26);
             else if (c.Status == "missing") chip = Bits.Chip("Missing", "#E05A64", "#E05A64", 0x30);
             else chip = Bits.Chip(c.Status == "duplicate" ? "Repeated" : "Can't read", "#E05A64", "#E05A64", 0x30);
@@ -455,7 +455,7 @@ namespace HallowFonts
             ic.VerticalAlignment = VerticalAlignment.Top; ic.Margin = new Thickness(2, 3, 14, 0); DockPanel.SetDock(ic, Dock.Left); dp.Children.Add(ic);
             var u = e.Undone ? null : C.UndoFor(e);
             FrameworkElement right;
-            if (e.Undone) right = Bits.Chip("Undone", "#8F88A0", "#8F88A0", 0x26);
+            if (e.Undone) right = Bits.Chip("Undone", "#8F959F", "#8F959F", 0x26);
             else
             {
                 var b = Ui.Ghost("Undo", u.Why ?? UndoTip(e, u), () => UndoEntry(e)); b.IsEnabled = u.Why == null && !C.Busy;
@@ -475,7 +475,7 @@ namespace HallowFonts
             if (items.Count > 4) { var t = Bits.Muted("... and " + (items.Count - 4) + " more"); t.FontSize = 11.5; sp.Children.Add(t); }
             if (!e.Undone && u != null && u.Why != null) { var w = Bits.Muted("Can't undo: " + u.Why); w.TextWrapping = TextWrapping.Wrap; w.Margin = new Thickness(0, 4, 0, 0); w.FontStyle = FontStyles.Italic; sp.Children.Add(w); }
             dp.Children.Add(sp);
-            var card = new Border { Background = Ui.Res("Panel"), CornerRadius = new CornerRadius(10), Padding = new Thickness(14, 10, 12, 12), Margin = new Thickness(0, 0, 0, 8), Child = dp };
+            var card = new Border { Background = Ui.Res("Panel"), CornerRadius = new CornerRadius(16), Padding = new Thickness(14, 10, 12, 12), Margin = new Thickness(0, 0, 0, 8), Child = dp };
             if (e.Undone) card.Opacity = 0.8;
             return card;
         }

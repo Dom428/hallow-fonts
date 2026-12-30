@@ -1,6 +1,12 @@
 # Hallow Fonts roadmap
 
-## 1.6 (this release)
+## 1.7 (this release)
+
+- A new look (Graphite, the whole Hallow family): neutral black or clean white, rounder corners, the pages as icons in a slim bar on the
+  left with History and Settings at its bottom. No feature changed.
+- Fixed: "Copy the code" under a character had its words at different heights.
+
+## 1.6
 - OpenType features on the family page in plain words, with switches and a live preview for the ones WPF can draw; the others are listed.
 - Glyph names (`post`, `CFF`) under the selected character and in the character map's search.
 - The licence in short (OFL, Apache, else "ask the maker"), and the scripts and code pages the font's OS/2 table says it was made for.
